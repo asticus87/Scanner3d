@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scanner 3D</title>
+<style>
+:root{--bg:#0b0f14;--pan:#141b24;--line:#243040;--ink:#e8eef5;--mut:#8da0b5;--acc:#2ee6a8;--warn:#ffb347}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}#stage canvas{display:block;touch-action:none}
+.panel{position:fixed;inset:0;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:var(--bg)}
+h1{font-size:28px;margin:8px 0 4px;letter-spacing:-.01em}h1 b{color:var(--acc)}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:19px;margin:0 0 4px}.card p{margin:0 0 12px;color:var(--mut);font-size:14.5px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#1d2a38;color:var(--acc);margin-bottom:8px}
+.tag.no{color:var(--warn)}
+button,.btn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 16px;font:600 15px system-ui,sans-serif;background:#223044;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+button.pri,.btn.pri{background:var(--acc);color:#04140e}button:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+details{margin-top:10px}summary{color:var(--mut);font-size:14px;cursor:pointer;padding:6px 0}
+label.s{display:block;font-size:13.5px;color:var(--mut);margin:10px 0 2px}label.s output{float:right;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+label.c{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:10px}label.c input{width:20px;height:20px;accent-color:var(--acc)}
+input[type=file]{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 10px max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;background:linear-gradient(transparent,#0b0f14cc 30%)}
+#bar button{flex:1;padding:0 6px;font-size:14px}#bar button.on{background:var(--acc);color:#04140e}
+#info{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#0b0f14d9;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13.5px}
+#meas{font-weight:700;color:var(--acc)}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:75%;overflow:auto;background:var(--pan);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 16px max(20px,env(safe-area-inset-bottom))}
+#busy{position:fixed;inset:0;display:grid;place-items:center;background:#0b0f14e6;text-align:center;padding:24px}
+#busy .bx{max-width:320px}.prog{height:6px;background:#223044;border-radius:6px;overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#xrui{position:fixed;inset:0;pointer-events:none;font-family:system-ui,sans-serif;color:#fff}
+#xrui .top{position:absolute;top:16px;left:12px;right:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#xrui .bot{position:absolute;bottom:28px;left:12px;right:12px;display:flex;gap:10px;pointer-events:auto}
+#xrui .bot button{flex:1;min-height:56px;font-size:16px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#223044;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90%;text-align:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<section id="home" class="panel">
+  <h1>Scanner <b>3D</b></h1>
+  <p class="sub">Nuvole di punti dalla fotocamera del telefono, esportabili in PLY.</p>
+
+  <div class="card">
+    <span class="tag" id="arTag">Verifica supporto AR…</span>
+    <h2>Scansione AR · in scala reale</h2>
+    <p>Usa ARCore Depth: ti muovi attorno all'oggetto e i punti si accumulano in metri reali. Distanza ideale 30–120 cm, movimenti lenti.</p>
+    <button class="pri" id="arBtn" disabled style="width:100%">Avvia scansione AR</button>
+    <details>
+      <summary>Opzioni scansione</summary>
+      <label class="s">Distanza massima <output id="o_maxD"></output></label><input type="range" id="maxD" min="0.3" max="4" step="0.1" value="1.5">
+      <label class="s">Risoluzione voxel <output id="o_vox"></output></label><input type="range" id="vox" min="0.003" max="0.03" step="0.001" value="0.008">
+      <label class="s">Densità campionamento <output id="o_grid"></output></label><input type="range" id="grid" min="40" max="160" step="10" value="90">
+      <label class="c"><input type="checkbox" id="camCol" checked>Colori reali dalla fotocamera (sperimentale)</label>
+      <label class="c"><input type="checkbox" id="flipCol">Inverti colori in verticale (se risultano sfalsati)</label>
+    </details>
+  </div>
+
+  <div class="card">
+    <span class="tag">Qualsiasi telefono</span>
+    <h2>Foto → 3D · AI</h2>
+    <p>Depth Anything V2 stima la profondità da una singola foto. Forma credibile ma scala approssimata. Il primo avvio scarica il modello (~25–50 MB), poi resta in cache.</p>
+    <div class="row">
+      <label class="btn pri" for="shot">Scatta foto</label>
+      <label class="btn" for="pick">Dalla galleria</label>
+    </div>
+    <input type="file" id="shot" accept="image/*" capture="environment">
+    <input type="file" id="pick" accept="image/*">
+  </div>
+
+  <div class="card">
+    <h2>Consigli</h2>
+    <p style="margin:0">Luce uniforme, niente superfici a specchio o nere lucide. Per pezzi meccanici, appoggiali su un piano opaco con texture. Il file PLY si apre in MeshLab, CloudCompare o Blender.</p>
+  </div>
+</section>
+
+<div id="info" hidden><span class="pill" id="cnt">0 punti</span><span class="pill" id="meas" hidden></span></div>
+<div id="bar" hidden>
+  <button id="bMeas">Misura</button>
+  <button id="bSet">Regola</button>
+  <button id="bExp" class="pri">Esporta PLY</button>
+  <button id="bNew">Nuova</button>
+</div>
+
+<div id="sheet" hidden>
+  <div id="sAI">
+    <label class="s">Campo visivo fotocamera <output id="o_fov"></output></label><input type="range" id="fov" min="40" max="110" step="1" value="72">
+    <label class="s">Distanza vicino <output id="o_near"></output></label><input type="range" id="near" min="0.1" max="2" step="0.05" value="0.4">
+    <label class="s">Distanza lontano <output id="o_far"></output></label><input type="range" id="far" min="0.5" max="10" step="0.1" value="2.5">
+    <label class="s">Taglio sfondo <output id="o_cut"></output></label><input type="range" id="cut" min="0" max="0.9" step="0.01" value="0.08">
+    <label class="s">Densità (passo pixel) <output id="o_step"></output></label><input type="range" id="step" min="1" max="6" step="1" value="2">
+    <label class="c"><input type="checkbox" id="edge" checked>Rimuovi punti volanti sui bordi</label>
+  </div>
+  <div id="sXR">
+    <label class="s">Filtro rumore: osservazioni minime per punto <output id="o_minH"></output></label><input type="range" id="minH" min="1" max="10" step="1" value="2">
+  </div>
+  <label class="s">Dimensione punti <output id="o_psz"></output></label><input type="range" id="psz" min="1" max="12" step="1" value="4">
+  <button class="pri" id="sClose" style="width:100%;margin-top:14px">Chiudi</button>
+</div>
+
+<div id="busy" hidden><div class="bx"><div id="busyT">Elaborazione…</div><div class="prog"><i id="busyP"></i></div></div></div>
+
+<div id="xrui" hidden>
+  <div class="top"><span class="pill" id="xrCnt">0 punti</span><span class="pill" id="xrHint">Muoviti lentamente attorno all'oggetto</span></div>
+  <div class="bot"><button id="xrPause">Pausa</button><button class="pri" id="xrEnd">Fine</button></div>
+</div>
+<div id="toast" hidden></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+const toast=(m,ms=3500)=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,ms)};
+const busy=(on,txt,p)=>{$('busy').hidden=!on;if(txt)$('busyT').textContent=txt;$('busyP').style.width=(p??0)+'%'};
+
+/* ---------- impostazioni ---------- */
+const cfg={};
+const fmt={maxD:v=>v.toFixed(1)+' m',vox:v=>(v*1000).toFixed(0)+' mm',grid:v=>v+' col.',fov:v=>v+'°',near:v=>v.toFixed(2)+' m',far:v=>v.toFixed(1)+' m',cut:v=>Math.round(v*100)+'%',step:v=>v+' px',minH:v=>v+'×',psz:v=>v};
+const store=(()=>{try{return JSON.parse(localStorage.getItem('scan3d')||'{}')}catch(e){return{}}})();
+for(const k in fmt){const el=$(k);if(store[k]!=null)el.value=store[k];const up=()=>{cfg[k]=+el.value;$('o_'+k).textContent=fmt[k](cfg[k])};up();
+  el.addEventListener('input',()=>{up();try{store[k]=el.value;localStorage.setItem('scan3d',JSON.stringify(store))}catch(e){}
+    if(['fov','near','far','cut','step'].includes(k))rebuildAI();else if(k==='minH')buildView();else if(k==='psz')setSize()})}
+for(const k of ['camCol','flipCol','edge']){const el=$(k);cfg[k]=el.checked;el.addEventListener('change',()=>{cfg[k]=el.checked;if(k==='edge')rebuildAI()})}
+
+/* ---------- scena ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.setClearColor(0x0b0f14,1);$('stage').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.005,200);cam.position.set(0,0,1);
+const controls=new OrbitControls(cam,renderer.domElement);controls.enableDamping=true;
+addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+const MAX=900000;
+const pos=new Float32Array(MAX*3),col=new Float32Array(MAX*3),hits=new Uint16Array(MAX);
+let n=0,metric=false;const vox=new Map();
+const arGeo=new THREE.BufferGeometry();
+arGeo.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
+arGeo.setAttribute('color',new THREE.BufferAttribute(col,3).setUsage(THREE.DynamicDrawUsage));
+const arCloud=new THREE.Points(arGeo,new THREE.PointsMaterial({size:0.006,vertexColors:true}));arCloud.frustumCulled=false;arCloud.visible=false;scene.add(arCloud);
+let vCloud=null,viewSize=1,grid=null;
+const mGroup=new THREE.Group();scene.add(mGroup);
+const lin=c=>Math.pow(c,2.2);
+function resetData(){n=0;vox.clear();arGeo.setDrawRange(0,0)}
+
+/* ---------- vista 3D ---------- */
+function setSize(){if(vCloud)vCloud.material.size=viewSize*0.0009*cfg.psz}
+function buildView(){
+  if(vCloud){scene.remove(vCloud);vCloud.geometry.dispose()}
+  if(grid){scene.remove(grid);grid=null}
+  clearMeasure();
+  const minH=metric?cfg.minH:1;let m=0;
+  for(let i=0;i<n;i++)if(hits[i]>=minH)m++;
+  const p=new Float32Array(m*3),c=new Float32Array(m*3);let j=0;
+  for(let i=0;i<n;i++)if(hits[i]>=minH){p.set(pos.subarray(i*3,i*3+3),j*3);c.set(col.subarray(i*3,i*3+3),j*3);j++}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  g.computeBoundingBox();g.computeBoundingSphere();
+  vCloud=new THREE.Points(g,new THREE.PointsMaterial({vertexColors:true,sizeAttenuation:true}));scene.add(vCloud);
+  const bs=g.boundingSphere;viewSize=Math.max(bs.radius*2,0.05);setSize();
+  if(!view.fitted){controls.target.copy(bs.center);cam.position.copy(bs.center).add(new THREE.Vector3(0,viewSize*0.15,viewSize*1.1));controls.update();view.fitted=true}
+  if(metric&&m){const s=Math.ceil(viewSize*1.5*10)/10;grid=new THREE.GridHelper(s,Math.round(s*10),0x2ee6a8,0x243040);grid.position.set(bs.center.x,g.boundingBox.min.y,bs.center.z);scene.add(grid)}
+  $('cnt').textContent=m.toLocaleString('it-IT')+' punti'+(metric?' · scala reale':' · scala stimata');
+}
+const view={fitted:false};
+function showViewer(){$('home').hidden=true;$('bar').hidden=false;$('info').hidden=false;$('sAI').hidden=metric;$('sXR').hidden=!metric;arCloud.visible=false;view.fitted=false;buildView()}
+$('bNew').onclick=()=>{$('home').hidden=false;$('bar').hidden=true;$('info').hidden=true;$('sheet').hidden=true;setMeasure(false)};
+$('bSet').onclick=()=>$('sheet').hidden=!$('sheet').hidden;$('sClose').onclick=()=>$('sheet').hidden=true;
+
+/* ---------- misura ---------- */
+let measureOn=false,mpts=[];const ray=new THREE.Raycaster();let down=null;
+function clearMeasure(){mpts=[];mGroup.clear();$('meas').hidden=true}
+function setMeasure(on){measureOn=on;$('bMeas').classList.toggle('on',on);clearMeasure();if(on)toast('Tocca due punti della nuvola')}
+$('bMeas').onclick=()=>setMeasure(!measureOn);
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!measureOn||!vCloud||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);
+  ray.params.Points.threshold=viewSize*0.006;
+  const h=ray.intersectObject(vCloud)[0];if(!h)return toast('Nessun punto qui, riprova');
+  if(mpts.length>=2)clearMeasure();
+  const a=vCloud.geometry.attributes.position,p=new THREE.Vector3(a.getX(h.index),a.getY(h.index),a.getZ(h.index));mpts.push(p);
+  const s=new THREE.Mesh(new THREE.SphereGeometry(viewSize*0.008,12,8),new THREE.MeshBasicMaterial({color:0xff2e7e,depthTest:false}));s.position.copy(p);s.renderOrder=9;mGroup.add(s);
+  if(mpts.length===2){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(mpts),new THREE.LineBasicMaterial({color:0xff2e7e,depthTest:false}));l.renderOrder=9;mGroup.add(l);
+    const d=mpts[0].distanceTo(mpts[1]);$('meas').textContent=metric?(d*100).toFixed(1)+' cm':'≈ '+(d*100).toFixed(1)+' cm (stima)';$('meas').hidden=false}
+});
+
+/* ---------- export PLY ---------- */
+$('bExp').onclick=()=>{
+  if(!vCloud)return;const g=vCloud.geometry,p=g.attributes.position.array,c=g.attributes.color.array,m=p.length/3;
+  const hd=new TextEncoder().encode(`ply\nformat binary_little_endian 1.0\ncomment Scanner 3D ${metric?'metri':'scala stimata'}\nelement vertex ${m}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n`);
+  const buf=new ArrayBuffer(hd.length+m*15),dv=new DataView(buf);new Uint8Array(buf).set(hd);let o=hd.length;
+  for(let i=0;i<m;i++){for(let k=0;k<3;k++){dv.setFloat32(o,p[i*3+k],true);o+=4}for(let k=0;k<3;k++)dv.setUint8(o++,Math.round(Math.pow(Math.min(1,Math.max(0,c[i*3+k])),1/2.2)*255))}
+  const d=new Date(),ts=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'}));a.download=`scansione_${ts}.ply`;document.body.appendChild(a);a.click();a.remove();
+  toast(`Esportati ${m.toLocaleString('it-IT')} punti`);
+};
+
+/* ---------- modalità AI ---------- */
+let pipe=null,lastAI=null;
+async function loadModel(){
+  if(pipe)return pipe;
+  busy(true,'Carico il motore AI…',2);
+  const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+  const files={};
+  const progress_callback=p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];let L=0,S=0;for(const f in files){L+=files[f][0];S+=files[f][1]}busy(true,`Scarico il modello: ${(L/1048576).toFixed(1)} / ${(S/1048576).toFixed(1)} MB`,L/S*100)}};
+  const mk=dev=>T.pipeline('depth-estimation','onnx-community/depth-anything-v2-small',{device:dev,dtype:dev==='webgpu'?'fp16':'q8',progress_callback});
+  try{pipe=navigator.gpu?await mk('webgpu'):await mk('wasm')}catch(e){console.warn(e);pipe=await mk('wasm')}
+  return pipe;
+}
+async function onPhoto(e){
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const bmp=await createImageBitmap(f,{imageOrientation:'from-image'});
+    const sc=Math.min(1,640/Math.max(bmp.width,bmp.height)),W=Math.round(bmp.width*sc),H=Math.round(bmp.height*sc);
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,W,H);
+    const rgba=cx.getImageData(0,0,W,H).data;
+    const url=URL.createObjectURL(await new Promise(r=>cv.toBlob(r,'image/jpeg',0.92)));
+    const pp=await loadModel();busy(true,'Stimo la profondità…',100);
+    const out=await pp(url);URL.revokeObjectURL(url);
+    const di=out.depth,ch=di.channels||1,dep=new Float32Array(W*H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const sx=Math.min(di.width-1,Math.floor(x*di.width/W)),sy=Math.min(di.height-1,Math.floor(y*di.height/H));dep[y*W+x]=di.data[(sy*di.width+sx)*ch]/255}
+    lastAI={rgba,W,H,dep};metric=false;rebuildAI(true);busy(false);showViewer();
+  }catch(err){console.error(err);busy(false);toast('Errore: '+(err.message||err)+'. Serve connessione per il primo download del modello.',6000)}
+}
+$('shot').onchange=onPhoto;$('pick').onchange=onPhoto;
+function rebuildAI(first){
+  if(!lastAI||metric)return;const {rgba,W,H,dep}=lastAI,st=cfg.step,f=(W/2)/Math.tan(cfg.fov*Math.PI/360),iN=1/cfg.near,iF=1/Math.max(cfg.far,cfg.near+0.05);
+  resetData();
+  for(let y=0;y<H;y+=st)for(let x=0;x<W;x+=st){
+    const d=dep[y*W+x];if(d<cfg.cut)continue;
+    if(cfg.edge){const dr=dep[y*W+Math.min(x+st,W-1)],db=dep[Math.min(y+st,H-1)*W+x];if(Math.abs(d-dr)+Math.abs(d-db)>0.06)continue}
+    const z=1/(d*(iN-iF)+iF),i=n*3,k=(y*W+x)*4;
+    pos[i]=(x-W/2)*z/f;pos[i+1]=-(y-H/2)*z/f;pos[i+2]=-z;
+    col[i]=lin(rgba[k]/255);col[i+1]=lin(rgba[k+1]/255);col[i+2]=lin(rgba[k+2]/255);hits[n++]=999;
+  }
+  if(!first)buildView();
+}
+
+/* ---------- modalità AR (WebXR depth) ---------- */
+let xs=null,ref=null,glb=null,fb=null,camBuf=null,scanning=true,lastT=0,camOK=false;
+const tmpC=new THREE.Color();
+(async()=>{
+  const tag=$('arTag');
+  if(!isSecureContext){tag.textContent='Serve una pagina https';tag.classList.add('no');return}
+  if(!navigator.xr){tag.textContent='WebXR non disponibile: usa Chrome su Android';tag.classList.add('no');return}
+  let ok=false;try{ok=await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}
+  if(!ok){tag.textContent='AR non supportata su questo browser';tag.classList.add('no');return}
+  tag.textContent='AR disponibile';$('arBtn').disabled=false;
+})();
+$('arBtn').onclick=async()=>{
+  try{
+    xs=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['depth-sensing'],optionalFeatures:['dom-overlay','camera-access'],
+      depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32']},domOverlay:{root:$('xrui')}});
+  }catch(e){return toast('Impossibile avviare AR con profondità: '+e.message+'. Verifica che "Google Play Services per AR" sia aggiornato.',7000)}
+  resetData();metric=true;scanning=true;$('xrPause').textContent='Pausa';
+  if(vCloud)vCloud.visible=false;if(grid)grid.visible=false;clearMeasure();
+  $('home').hidden=true;$('xrui').hidden=false;arCloud.visible=true;
+  renderer.setClearColor(0x000000,0);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(xs);ref=renderer.xr.getReferenceSpace();
+  camOK=cfg.camCol&&(xs.enabledFeatures||[]).includes('camera-access')&&'XRWebGLBinding' in window;
+  if(camOK){try{glb=new XRWebGLBinding(xs,renderer.getContext())}catch(e){camOK=false}}
+  $('xrHint').textContent=camOK?'Muoviti lentamente attorno all\'oggetto':'Colori per distanza (fotocamera non accessibile)';
+  xs.addEventListener('end',()=>{xs=null;glb=null;$('xrui').hidden=true;renderer.xr.enabled=false;renderer.setClearColor(0x0b0f14,1);
+    cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+    if(n<50){toast('Pochi punti acquisiti: avvicinati all\'oggetto e muoviti più lentamente',6000);$('home').hidden=false}else showViewer()});
+};
+$('xrPause').onclick=()=>{scanning=!scanning;$('xrPause').textContent=scanning?'Pausa':'Riprendi'};
+$('xrEnd').onclick=()=>xs&&xs.end();
+$('xrui').addEventListener('beforexrselect',e=>e.preventDefault());
+
+function readCam(view){
+  try{
+    const tex=glb.getCameraImage(view.camera);if(!tex)return null;
+    const gl=renderer.getContext(),w=view.camera.width,h=view.camera.height;
+    if(!fb)fb=gl.createFramebuffer();const prev=gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    let ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    if(ok){if(!camBuf||camBuf.length!==w*h*4)camBuf=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,camBuf)}
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);gl.bindFramebuffer(gl.FRAMEBUFFER,prev);renderer.resetState();
+    return ok?{px:camBuf,w,h}:null;
+  }catch(e){console.warn(e);camOK=false;$('xrHint').textContent='Colori per distanza (fotocamera non accessibile)';return null}
+}
+function addPoint(x,y,z,r,g,b){
+  const s=1/cfg.vox,ix=Math.round(x*s)+8192,iy=Math.round(y*s)+8192,iz=Math.round(z*s)+8192;
+  if(ix<0||iy<0||iz<0||ix>16383||iy>16383||iz>16383)return;
+  const key=(ix*16384+iy)*16384+iz;let i=vox.get(key);
+  if(i===undefined){if(n>=MAX)return;i=n++;vox.set(key,i);hits[i]=1;const o=i*3;pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=r;col[o+1]=g;col[o+2]=b;return}
+  if(hits[i]<65535)hits[i]++;const w=1/Math.min(hits[i],20),o=i*3;
+  pos[o]+=(x-pos[o])*w;pos[o+1]+=(y-pos[o+1])*w;pos[o+2]+=(z-pos[o+2])*w;col[o]+=(r-col[o])*w;col[o+1]+=(g-col[o+1])*w;col[o+2]+=(b-col[o+2])*w;
+}
+function sample(frame){
+  const pose=frame.getViewerPose(ref);if(!pose)return;
+  for(const view of pose.views){
+    let di=null;try{di=frame.getDepthInformation(view)}catch(e){}if(!di)continue;
+    const cimg=camOK&&view.camera?readCam(view):null;
+    const P=view.projectionMatrix,M=view.transform.matrix,nx=cfg.grid,ny=Math.round(nx*innerHeight/innerWidth);
+    for(let j=0;j<ny;j++){const v=(j+0.5)/ny;for(let i=0;i<nx;i++){const u=(i+0.5)/nx;
+      const d=di.getDepthInMeters(u,v);if(!(d>0.08)||d>cfg.maxD)continue;
+      const xn=u*2-1,yn=1-v*2,x=d*(xn+P[8])/P[0],y=d*(yn+P[9])/P[5],z=-d;
+      let r,g,b;
+      if(cimg){const px=Math.min(cimg.w-1,u*cimg.w|0),py=Math.min(cimg.h-1,(cfg.flipCol?v:1-v)*cimg.h|0),k=(py*cimg.w+px)*4;r=lin(cimg.px[k]/255);g=lin(cimg.px[k+1]/255);b=lin(cimg.px[k+2]/255)}
+      else{tmpC.setHSL(0.72*d/cfg.maxD,0.85,0.55);r=tmpC.r;g=tmpC.g;b=tmpC.b}
+      addPoint(M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],r,g,b);
+    }}
+  }
+  arGeo.setDrawRange(0,n);arGeo.attributes.position.needsUpdate=true;arGeo.attributes.color.needsUpdate=true;
+  $('xrCnt').textContent=n.toLocaleString('it-IT')+' punti'+(n>=MAX?' · memoria piena':'');
+}
+
+renderer.setAnimationLoop((t,frame)=>{
+  if(frame&&xs){if(scanning&&t-lastT>140){lastT=t;sample(frame)}}
+  else controls.update();
+  renderer.render(scene,cam);
+});
+</script>
+</body>
+</html>
