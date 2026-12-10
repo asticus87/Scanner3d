@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scanner 3D</title>
+<style>
+:root{--bg:#0b0f14;--pan:#141b24;--line:#243040;--ink:#e8eef5;--mut:#8da0b5;--acc:#2ee6a8;--warn:#ffb347}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}#stage canvas{display:block;touch-action:none}
+.panel{position:fixed;inset:0;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:var(--bg)}
+h1{font-size:28px;margin:8px 0 4px;letter-spacing:-.01em}h1 b{color:var(--acc)}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:19px;margin:0 0 4px}.card p{margin:0 0 12px;color:var(--mut);font-size:14.5px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#1d2a38;color:var(--acc);margin-bottom:8px}
+.tag.no{color:var(--warn)}
+button,.btn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 16px;font:600 15px system-ui,sans-serif;background:#223044;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+button.pri,.btn.pri{background:var(--acc);color:#04140e}button:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+details{margin-top:10px}summary{color:var(--mut);font-size:14px;cursor:pointer;padding:6px 0}
+label.s{display:block;font-size:13.5px;color:var(--mut);margin:10px 0 2px}label.s output{float:right;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+label.c{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:10px}label.c input{width:20px;height:20px;accent-color:var(--acc)}
+input[type=file]{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 10px max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;background:linear-gradient(transparent,#0b0f14cc 30%)}
+#bar button{flex:1;padding:0 6px;font-size:14px}#bar button.on{background:var(--acc);color:#04140e}
+#info{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#0b0f14d9;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13.5px}
+#meas{font-weight:700;color:var(--acc)}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:75%;overflow:auto;background:var(--pan);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 16px max(20px,env(safe-area-inset-bottom))}
+#busy{position:fixed;inset:0;display:grid;place-items:center;background:#0b0f14e6;text-align:center;padding:24px}
+#busy .bx{max-width:320px}.prog{height:6px;background:#223044;border-radius:6px;overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#xrui{position:fixed;inset:0;pointer-events:none;font-family:system-ui,sans-serif;color:#fff}
+#xrui .top{position:absolute;top:16px;left:12px;right:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#xrui .bot{position:absolute;bottom:28px;left:12px;right:12px;display:flex;gap:10px;pointer-events:auto}
+#xrui .bot button{flex:1;min-height:56px;font-size:16px}
+#frame{position:absolute;left:20%;right:20%;top:18%;bottom:22%;border:2px dashed #2ee6a8aa;border-radius:14px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#223044;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90%;text-align:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<section id="home" class="panel">
+  <h1>Scanner <b>3D</b></h1>
+  <p class="sub">Modelli 3D dalla fotocamera del telefono.</p>
+
+  <div class="card" style="border-color:#2ee6a8">
+    <span class="tag">Consigliata · qualità migliore</span>
+    <h2>Scansione guidata · foto</h2>
+    <p>Giri attorno all'oggetto e l'app ti guida a voce e a schermo: scatta da sola solo le foto nitide, ti dice quando alzarti o abbassarti e quando hai finito. Poi mandi lo ZIP a Claude per la ricostruzione 3D.</p>
+    <button class="pri" id="gOpen" style="width:100%">Avvia scansione guidata</button>
+    <details>
+      <summary>Opzioni</summary>
+      <label class="c"><input type="checkbox" id="gVoice" checked>Guida vocale</label>
+      <label class="s">Fotocamera</label><select id="gCam" style="width:100%;min-height:44px;font-size:16px;background:#223044;color:#e8eef5;border:0;border-radius:10px;padding:0 10px"><option value="">Posteriore principale (automatica)</option></select>
+    </details>
+  </div>
+
+  <div class="card">
+    <span class="tag" id="arTag">Verifica supporto AR…</span>
+    <h2>Scansione AR · in scala reale</h2>
+    <p>Usa ARCore Depth: ti muovi attorno all'oggetto e i punti si accumulano in metri reali. Distanza ideale 30–120 cm, movimenti lenti.</p>
+    <button class="pri" id="arBtn" disabled style="width:100%">Avvia scansione AR</button>
+    <details>
+      <summary>Opzioni scansione</summary>
+      <label class="s">Distanza massima <output id="o_maxD"></output></label><input type="range" id="maxD" min="0.2" max="4" step="0.05" value="0.8">
+      <label class="s">Risoluzione voxel <output id="o_vox"></output></label><input type="range" id="vox" min="0.002" max="0.03" step="0.001" value="0.005">
+      <label class="s">Densità campionamento <output id="o_grid"></output></label><input type="range" id="grid" min="40" max="160" step="10" value="90">
+      <label class="c"><input type="checkbox" id="camCol" checked>Colori reali dalla fotocamera (sperimentale)</label>
+      <label class="c"><input type="checkbox" id="center" checked>Acquisisci solo dentro il riquadro centrale (consigliato)</label>
+      <label class="c"><input type="checkbox" id="rawD" checked>Profondità grezza (meno scie sui bordi)</label>
+      <label class="c"><input type="checkbox" id="flipCol">Inverti colori in verticale (se risultano sfalsati)</label>
+    </details>
+  </div>
+
+  <div class="card">
+    <span class="tag">Qualsiasi telefono</span>
+    <h2>Foto → 3D · AI</h2>
+    <p>Depth Anything V2 stima la profondità da una singola foto. Forma credibile ma scala approssimata. Il primo avvio scarica il modello (~25–50 MB), poi resta in cache.</p>
+    <div class="row">
+      <label class="btn pri" for="shot">Scatta foto</label>
+      <label class="btn" for="pick">Dalla galleria</label>
+    </div>
+    <input type="file" id="shot" accept="image/*" capture="environment">
+    <input type="file" id="pick" accept="image/*">
+  </div>
+
+  <div class="card">
+    <h2>Consigli</h2>
+    <p style="margin:0">Luce uniforme, niente superfici a specchio o nere lucide. Per pezzi meccanici, appoggiali su un piano opaco con texture. Il file PLY si apre in MeshLab, CloudCompare o Blender.</p>
+  </div>
+</section>
+
+<div id="info" hidden><span class="pill" id="cnt">0 punti</span><span class="pill" id="meas" hidden></span></div>
+<div id="bar" hidden>
+  <button id="bMeas">Misura</button>
+  <button id="bSet">Regola</button>
+  <button id="bExp" class="pri">Esporta PLY</button>
+  <button id="bNew">Nuova</button>
+</div>
+
+<div id="sheet" hidden>
+  <div id="sAI">
+    <label class="s">Campo visivo fotocamera <output id="o_fov"></output></label><input type="range" id="fov" min="40" max="110" step="1" value="72">
+    <label class="s">Distanza vicino <output id="o_near"></output></label><input type="range" id="near" min="0.1" max="2" step="0.05" value="0.4">
+    <label class="s">Distanza lontano <output id="o_far"></output></label><input type="range" id="far" min="0.5" max="10" step="0.1" value="2.5">
+    <label class="s">Taglio sfondo <output id="o_cut"></output></label><input type="range" id="cut" min="0" max="0.9" step="0.01" value="0.08">
+    <label class="s">Densità (passo pixel) <output id="o_step"></output></label><input type="range" id="step" min="1" max="6" step="1" value="2">
+    <label class="c"><input type="checkbox" id="edge" checked>Rimuovi punti volanti sui bordi</label>
+  </div>
+  <div id="sXR">
+    <label class="s">Filtro rumore: osservazioni minime per punto <output id="o_minH"></output></label><input type="range" id="minH" min="1" max="10" step="1" value="3">
+    <label class="s">Rimuovi punti isolati <output id="o_iso"></output></label><input type="range" id="iso" min="0" max="30" step="1" value="8">
+  </div>
+  <label class="s">Dimensione punti <output id="o_psz"></output></label><input type="range" id="psz" min="1" max="12" step="1" value="4">
+  <button class="pri" id="sClose" style="width:100%;margin-top:14px">Chiudi</button>
+</div>
+
+<div id="busy" hidden><div class="bx"><div id="busyT">Elaborazione…</div><div class="prog"><i id="busyP"></i></div></div></div>
+
+<div id="xrui" hidden>
+  <div class="top"><span class="pill" id="xrCnt">0 punti</span><span class="pill" id="xrHint">Muoviti lentamente attorno all'oggetto</span></div>
+  <div id="frame"></div>
+  <div class="bot"><button id="xrPause">Pausa</button><button id="xrShow">Nascondi punti</button><button class="pri" id="xrEnd">Fine</button></div>
+</div>
+<div id="toast" hidden></div>
+
+<section id="guide" hidden>
+<style>
+#guide{position:fixed;inset:0;background:#000;z-index:20;overflow:hidden;font-family:system-ui,sans-serif}
+#gv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#gFlash{position:absolute;inset:0;border:6px solid #2ee6a8;opacity:0;transition:opacity .25s;pointer-events:none}
+#gReti{position:absolute;left:50%;top:44%;width:56vw;height:56vw;max-width:340px;max-height:340px;transform:translate(-50%,-50%);border:2px dashed #ffffff88;border-radius:50%;pointer-events:none}
+.gtop{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap}
+#gMsg{position:absolute;left:12px;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 44px);background:#0b0f14d9;color:#fff;border-radius:16px;padding:14px 16px;font-size:20px;font-weight:700;line-height:1.25;text-align:center}
+#gMsg.ok{color:#2ee6a8}#gMsg.warn{color:#ffb347}
+#gMap{position:absolute;right:10px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 76px);width:150px;height:150px;background:#0b0f14b3;border-radius:50%}
+#gLeg{position:absolute;left:12px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px);color:#fff;font-size:13px;line-height:1.5;background:#0b0f14b3;border-radius:12px;padding:8px 10px}
+.gbot{position:absolute;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px}
+.gbot button{flex:1;min-height:56px;font-size:16px}
+#gDone{position:absolute;inset:0;background:#0b0f14;color:#e8eef5;padding:max(20px,env(safe-area-inset-top)) 16px 24px;overflow:auto}
+#gThumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px;margin:12px 0}
+#gThumbs img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
+</style>
+<video id="gv" playsinline muted autoplay></video>
+<div id="gReti"></div><div id="gFlash"></div>
+<div class="gtop"><span class="pill" id="gCount">0 foto</span><span class="pill" id="gCov">copertura 0%</span><span class="pill" id="gQ">nitidezza –</span></div>
+<div id="gMsg">Metti l'oggetto dentro il cerchio e tocca Avvia</div>
+<svg id="gMap" viewBox="-100 -100 200 200"></svg>
+<div id="gLeg">Anello esterno: di lato<br>Centrale: un po' dall'alto<br>Interno: dall'alto</div>
+<div class="gbot"><button class="pri" id="gStart">Avvia</button><button id="gStop">Fine</button><button id="gExit">Esci</button></div>
+<div id="gDone" hidden>
+  <h1 style="font-size:26px;margin:4px 0">Scansione <b style="color:#2ee6a8">pronta</b></h1>
+  <p id="gSum" style="color:#8da0b5;margin:4px 0 0"></p>
+  <div id="gThumbs"></div>
+  <button class="pri" id="gZip" style="width:100%;margin-bottom:8px">Scarica ZIP delle foto</button>
+  <div class="row"><button id="gMore">Continua a scattare</button><button id="gNew">Nuova scansione</button></div>
+  <p style="color:#8da0b5;font-size:14.5px;margin-top:14px">Manda lo ZIP a Claude in chat: ricostruisce il modello 3D (PLY, OBJ, STL). Per avere le misure reali, metti accanto all'oggetto una tessera tipo bancomat (85,6 × 54 mm) e scrivilo nel messaggio.</p>
+</div>
+</section>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+const toast=(m,ms=3500)=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,ms)};
+const busy=(on,txt,p)=>{$('busy').hidden=!on;if(txt)$('busyT').textContent=txt;$('busyP').style.width=(p??0)+'%'};
+
+/* ---------- impostazioni ---------- */
+const cfg={};
+const fmt={maxD:v=>v.toFixed(1)+' m',vox:v=>(v*1000).toFixed(0)+' mm',grid:v=>v+' col.',fov:v=>v+'°',near:v=>v.toFixed(2)+' m',far:v=>v.toFixed(1)+' m',cut:v=>Math.round(v*100)+'%',step:v=>v+' px',minH:v=>v+'×',iso:v=>v?v+' vicini':'spento',psz:v=>v};
+const store=(()=>{try{return JSON.parse(localStorage.getItem('scan3d')||'{}')}catch(e){return{}}})();
+for(const k in fmt){const el=$(k);if(store[k]!=null)el.value=store[k];const up=()=>{cfg[k]=+el.value;$('o_'+k).textContent=fmt[k](cfg[k])};up();
+  el.addEventListener('input',()=>{up();try{store[k]=el.value;localStorage.setItem('scan3d',JSON.stringify(store))}catch(e){}
+    if(['fov','near','far','cut','step'].includes(k))rebuildAI();else if(k==='minH'||k==='iso')buildView();else if(k==='psz')setSize()})}
+for(const k of ['camCol','flipCol','edge','rawD','center']){const el=$(k);cfg[k]=el.checked;el.addEventListener('change',()=>{cfg[k]=el.checked;if(k==='edge')rebuildAI()})}
+
+/* ---------- scena ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.setClearColor(0x0b0f14,1);$('stage').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.005,200);cam.position.set(0,0,1);
+const controls=new OrbitControls(cam,renderer.domElement);controls.enableDamping=true;
+addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+const MAX=600000;
+const pos=new Float32Array(MAX*3),col=new Float32Array(MAX*3),hits=new Uint16Array(MAX);
+let n=0,metric=false;const vox=new Map();
+/* anteprima AR leggera: 1 punto ogni 4, piccoli e semitrasparenti, così la fotocamera resta visibile e il telefono fluido */
+const PMAX=150000,ppos=new Float32Array(PMAX*3),pcol=new Float32Array(PMAX*3);let pn=0,pupl=0;
+const arGeo=new THREE.BufferGeometry();
+arGeo.setAttribute('position',new THREE.BufferAttribute(ppos,3).setUsage(THREE.DynamicDrawUsage));
+arGeo.setAttribute('color',new THREE.BufferAttribute(pcol,3).setUsage(THREE.DynamicDrawUsage));
+const arCloud=new THREE.Points(arGeo,new THREE.PointsMaterial({size:0.0035,vertexColors:true,transparent:true,opacity:0.55,depthWrite:false}));arCloud.frustumCulled=false;arCloud.visible=false;scene.add(arCloud);
+let vCloud=null,viewSize=1,grid=null;
+const mGroup=new THREE.Group();scene.add(mGroup);
+const lin=c=>Math.pow(c,2.2);
+function resetData(){n=0;pn=0;pupl=0;vox.clear();arGeo.setDrawRange(0,0)}
+
+/* ---------- vista 3D ---------- */
+function setSize(){if(vCloud)vCloud.material.size=viewSize*0.0009*cfg.psz}
+function buildView(){
+  if(vCloud){scene.remove(vCloud);vCloud.geometry.dispose()}
+  if(grid){scene.remove(grid);grid=null}
+  clearMeasure();
+  const minH=metric?cfg.minH:1,keep=new Uint8Array(n);let m=0;
+  for(let i=0;i<n;i++)keep[i]=hits[i]>=minH;
+  if(metric&&cfg.iso>0){const cs=cfg.vox*3,cc=new Map(),key=i=>{const o=i*3;return((Math.floor(pos[o]/cs)+40000)*80000+(Math.floor(pos[o+1]/cs)+40000))*80000+(Math.floor(pos[o+2]/cs)+40000)};
+    const ks=new Float64Array(n);for(let i=0;i<n;i++)if(keep[i]){ks[i]=key(i);cc.set(ks[i],(cc.get(ks[i])||0)+1)}
+    for(let i=0;i<n;i++)if(keep[i]&&cc.get(ks[i])<cfg.iso)keep[i]=0}
+  for(let i=0;i<n;i++)if(keep[i])m++;
+  const p=new Float32Array(m*3),c=new Float32Array(m*3);let j=0;
+  for(let i=0;i<n;i++)if(keep[i]){p.set(pos.subarray(i*3,i*3+3),j*3);c.set(col.subarray(i*3,i*3+3),j*3);j++}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  g.computeBoundingBox();g.computeBoundingSphere();
+  vCloud=new THREE.Points(g,new THREE.PointsMaterial({vertexColors:true,sizeAttenuation:true}));scene.add(vCloud);
+  const bs=g.boundingSphere;viewSize=Math.max(bs.radius*2,0.05);setSize();
+  if(!view.fitted){controls.target.copy(bs.center);cam.position.copy(bs.center).add(new THREE.Vector3(0,viewSize*0.15,viewSize*1.1));controls.update();view.fitted=true}
+  if(metric&&m){const s=Math.ceil(viewSize*1.5*10)/10;grid=new THREE.GridHelper(s,Math.round(s*10),0x2ee6a8,0x243040);grid.position.set(bs.center.x,g.boundingBox.min.y,bs.center.z);scene.add(grid)}
+  $('cnt').textContent=m.toLocaleString('it-IT')+' punti'+(metric?' · scala reale':' · scala stimata');
+}
+const view={fitted:false};
+function showViewer(){$('home').hidden=true;$('bar').hidden=false;$('info').hidden=false;$('sAI').hidden=metric;$('sXR').hidden=!metric;arCloud.visible=false;view.fitted=false;buildView()}
+$('bNew').onclick=()=>{$('home').hidden=false;$('bar').hidden=true;$('info').hidden=true;$('sheet').hidden=true;setMeasure(false)};
+$('bSet').onclick=()=>$('sheet').hidden=!$('sheet').hidden;$('sClose').onclick=()=>$('sheet').hidden=true;
+
+/* ---------- misura ---------- */
+let measureOn=false,mpts=[];const ray=new THREE.Raycaster();let down=null;
+function clearMeasure(){mpts=[];mGroup.clear();$('meas').hidden=true}
+function setMeasure(on){measureOn=on;$('bMeas').classList.toggle('on',on);clearMeasure();if(on)toast('Tocca due punti della nuvola')}
+$('bMeas').onclick=()=>setMeasure(!measureOn);
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!measureOn||!vCloud||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);
+  ray.params.Points.threshold=viewSize*0.006;
+  const h=ray.intersectObject(vCloud)[0];if(!h)return toast('Nessun punto qui, riprova');
+  if(mpts.length>=2)clearMeasure();
+  const a=vCloud.geometry.attributes.position,p=new THREE.Vector3(a.getX(h.index),a.getY(h.index),a.getZ(h.index));mpts.push(p);
+  const s=new THREE.Mesh(new THREE.SphereGeometry(viewSize*0.008,12,8),new THREE.MeshBasicMaterial({color:0xff2e7e,depthTest:false}));s.position.copy(p);s.renderOrder=9;mGroup.add(s);
+  if(mpts.length===2){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(mpts),new THREE.LineBasicMaterial({color:0xff2e7e,depthTest:false}));l.renderOrder=9;mGroup.add(l);
+    const d=mpts[0].distanceTo(mpts[1]);$('meas').textContent=metric?(d*100).toFixed(1)+' cm':'≈ '+(d*100).toFixed(1)+' cm (stima)';$('meas').hidden=false}
+});
+
+/* ---------- export PLY ---------- */
+$('bExp').onclick=()=>{
+  if(!vCloud)return;const g=vCloud.geometry,p=g.attributes.position.array,c=g.attributes.color.array,m=p.length/3;
+  const hd=new TextEncoder().encode(`ply\nformat binary_little_endian 1.0\ncomment Scanner 3D ${metric?'metri':'scala stimata'}\nelement vertex ${m}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n`);
+  const buf=new ArrayBuffer(hd.length+m*15),dv=new DataView(buf);new Uint8Array(buf).set(hd);let o=hd.length;
+  for(let i=0;i<m;i++){for(let k=0;k<3;k++){dv.setFloat32(o,p[i*3+k],true);o+=4}for(let k=0;k<3;k++)dv.setUint8(o++,Math.round(Math.pow(Math.min(1,Math.max(0,c[i*3+k])),1/2.2)*255))}
+  const d=new Date(),ts=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'}));a.download=`scansione_${ts}.ply`;document.body.appendChild(a);a.click();a.remove();
+  toast(`Esportati ${m.toLocaleString('it-IT')} punti`);
+};
+
+/* ---------- modalità AI ---------- */
+let pipe=null,lastAI=null;
+async function loadModel(){
+  if(pipe)return pipe;
+  busy(true,'Carico il motore AI…',2);
+  const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+  const files={};
+  const progress_callback=p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];let L=0,S=0;for(const f in files){L+=files[f][0];S+=files[f][1]}busy(true,`Scarico il modello: ${(L/1048576).toFixed(1)} / ${(S/1048576).toFixed(1)} MB`,L/S*100)}};
+  const mk=dev=>T.pipeline('depth-estimation','onnx-community/depth-anything-v2-small',{device:dev,dtype:dev==='webgpu'?'fp16':'q8',progress_callback});
+  try{pipe=navigator.gpu?await mk('webgpu'):await mk('wasm')}catch(e){console.warn(e);pipe=await mk('wasm')}
+  return pipe;
+}
+async function onPhoto(e){
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const bmp=await createImageBitmap(f,{imageOrientation:'from-image'});
+    const sc=Math.min(1,640/Math.max(bmp.width,bmp.height)),W=Math.round(bmp.width*sc),H=Math.round(bmp.height*sc);
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,W,H);
+    const rgba=cx.getImageData(0,0,W,H).data;
+    const url=URL.createObjectURL(await new Promise(r=>cv.toBlob(r,'image/jpeg',0.92)));
+    const pp=await loadModel();busy(true,'Stimo la profondità…',100);
+    const out=await pp(url);URL.revokeObjectURL(url);
+    const di=out.depth,ch=di.channels||1,dep=new Float32Array(W*H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const sx=Math.min(di.width-1,Math.floor(x*di.width/W)),sy=Math.min(di.height-1,Math.floor(y*di.height/H));dep[y*W+x]=di.data[(sy*di.width+sx)*ch]/255}
+    lastAI={rgba,W,H,dep};metric=false;rebuildAI(true);busy(false);showViewer();
+  }catch(err){console.error(err);busy(false);toast('Errore: '+(err.message||err)+'. Serve connessione per il primo download del modello.',6000)}
+}
+$('shot').onchange=onPhoto;$('pick').onchange=onPhoto;
+function rebuildAI(first){
+  if(!lastAI||metric)return;const {rgba,W,H,dep}=lastAI,st=cfg.step,f=(W/2)/Math.tan(cfg.fov*Math.PI/360),iN=1/cfg.near,iF=1/Math.max(cfg.far,cfg.near+0.05);
+  resetData();
+  for(let y=0;y<H;y+=st)for(let x=0;x<W;x+=st){
+    const d=dep[y*W+x];if(d<cfg.cut)continue;
+    if(cfg.edge){const dr=dep[y*W+Math.min(x+st,W-1)],db=dep[Math.min(y+st,H-1)*W+x];if(Math.abs(d-dr)+Math.abs(d-db)>0.06)continue}
+    const z=1/(d*(iN-iF)+iF),i=n*3,k=(y*W+x)*4;
+    pos[i]=(x-W/2)*z/f;pos[i+1]=-(y-H/2)*z/f;pos[i+2]=-z;
+    col[i]=lin(rgba[k]/255);col[i+1]=lin(rgba[k+1]/255);col[i+2]=lin(rgba[k+2]/255);hits[n++]=999;
+  }
+  if(!first)buildView();
+}
+
+/* ---------- modalità AR (WebXR depth) ---------- */
+let t0=0,lastPose=null,D=null,xs=null,ref=null,glb=null,scanning=true,lastT=0,camOK=false;
+const tmpC=new THREE.Color();
+(async()=>{
+  const tag=$('arTag');
+  if(!isSecureContext){tag.textContent='Serve una pagina https';tag.classList.add('no');return}
+  if(!navigator.xr){tag.textContent='WebXR non disponibile: usa Chrome su Android';tag.classList.add('no');return}
+  let ok=false;try{ok=await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}
+  if(!ok){tag.textContent='AR non supportata su questo browser';tag.classList.add('no');return}
+  tag.textContent='AR disponibile';$('arBtn').disabled=false;
+})();
+$('arBtn').onclick=async()=>{
+  try{
+    xs=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['depth-sensing'],optionalFeatures:['dom-overlay','camera-access'],
+      depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32'],depthTypeRequest:cfg.rawD?['raw','smooth']:['smooth','raw']},domOverlay:{root:$('xrui')}});
+  }catch(e){return toast('Impossibile avviare AR con profondità: '+e.message+'. Verifica che "Google Play Services per AR" sia aggiornato.',7000)}
+  resetData();metric=true;scanning=true;t0=0;lastPose=null;cprog=null;$('xrPause').textContent='Pausa';$('xrShow').textContent='Nascondi punti';$('xrCnt').textContent='0 punti';$('frame').hidden=!cfg.center;
+  if(vCloud)vCloud.visible=false;if(grid)grid.visible=false;clearMeasure();
+  $('home').hidden=true;$('xrui').hidden=false;arCloud.visible=true;
+  renderer.setClearColor(0x000000,0);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(xs);ref=renderer.xr.getReferenceSpace();
+  camOK=cfg.camCol&&(xs.enabledFeatures||[]).includes('camera-access')&&'XRWebGLBinding' in window;
+  if(camOK){try{glb=new XRWebGLBinding(xs,renderer.getContext())}catch(e){camOK=false}}
+  $('xrHint').textContent=camOK?'Muoviti lentamente attorno all\'oggetto':'Colori per distanza (fotocamera non accessibile)';
+  xs.addEventListener('end',()=>{xs=null;glb=null;$('xrui').hidden=true;renderer.xr.enabled=false;renderer.setClearColor(0x0b0f14,1);
+    cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+    if(n<50){toast('Pochi punti acquisiti: avvicinati all\'oggetto e muoviti più lentamente',6000);$('home').hidden=false}else showViewer()});
+};
+$('xrShow').onclick=()=>{arCloud.visible=!arCloud.visible;$('xrShow').textContent=arCloud.visible?'Nascondi punti':'Mostra punti'};
+$('xrPause').onclick=()=>{scanning=!scanning;$('xrPause').textContent=scanning?'Pausa':'Riprendi'};
+$('xrEnd').onclick=()=>xs&&xs.end();
+$('xrui').addEventListener('beforexrselect',e=>e.preventDefault());
+
+function hint(m){const h=$('xrHint');if(h.textContent!==m)h.textContent=m}
+let cprog=null,cvao=null,cfb=null,ctex=null,cloc=null;const CW=192,CH=320,cbuf=new Uint8Array(CW*CH*4);
+function initCam(gl){
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+  cprog=gl.createProgram();
+  gl.attachShader(cprog,sh(gl.VERTEX_SHADER,'#version 300 es\nout vec2 uv;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}'));
+  gl.attachShader(cprog,sh(gl.FRAGMENT_SHADER,'#version 300 es\nprecision mediump float;in vec2 uv;uniform sampler2D t;out vec4 o;void main(){o=texture(t,uv);}'));
+  gl.linkProgram(cprog);if(!gl.getProgramParameter(cprog,gl.LINK_STATUS))throw new Error('link');cloc=gl.getUniformLocation(cprog,'t');
+  ctex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ctex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,CW,CH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  cfb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,cfb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ctex,0);
+  cvao=gl.createVertexArray();renderer.resetState();
+}
+/* la fotocamera viene ridotta sulla GPU a 192x320 e solo quella piccola immagine viene letta: niente blocchi */
+function readCam(view){
+  const gl=renderer.getContext();
+  try{
+    if(!cprog)initCam(gl);
+    const tex=glb.getCameraImage(view.camera);if(!tex)return null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,cfb);gl.viewport(0,0,CW,CH);
+    gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.CULL_FACE);gl.colorMask(true,true,true,true);
+    gl.useProgram(cprog);gl.bindVertexArray(cvao);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(cloc,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,CW,CH,gl.RGBA,gl.UNSIGNED_BYTE,cbuf);
+    gl.bindVertexArray(null);renderer.resetState();
+    return {px:cbuf,w:CW,h:CH};
+  }catch(e){console.warn(e);renderer.resetState();camOK=false;hint('Colori per distanza (fotocamera non accessibile)');return null}
+}
+function addPoint(x,y,z,r,g,b){
+  const s=1/cfg.vox,ix=Math.round(x*s)+8192,iy=Math.round(y*s)+8192,iz=Math.round(z*s)+8192;
+  if(ix<0||iy<0||iz<0||ix>16383||iy>16383||iz>16383)return;
+  const key=(ix*16384+iy)*16384+iz;let i=vox.get(key);
+  if(i===undefined){if(n>=MAX)return;i=n++;vox.set(key,i);hits[i]=1;const o=i*3;pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=r;col[o+1]=g;col[o+2]=b;
+    if((i&3)===0&&pn<PMAX){const q=pn*3;ppos[q]=x;ppos[q+1]=y;ppos[q+2]=z;pcol[q]=r;pcol[q+1]=g;pcol[q+2]=b;pn++}return}
+  if(hits[i]<65535)hits[i]++;const w=1/Math.min(hits[i],20),o=i*3;
+  pos[o]+=(x-pos[o])*w;pos[o+1]+=(y-pos[o+1])*w;pos[o+2]+=(z-pos[o+2])*w;col[o]+=(r-col[o])*w;col[o+1]+=(g-col[o+1])*w;col[o+2]+=(b-col[o+2])*w;
+}
+function sample(frame,t){
+  const pose=frame.getViewerPose(ref);if(!pose||pose.emulatedPosition)return hint('Tracciamento non pronto: inquadra superfici con texture');
+  if(!t0)t0=t;if(t-t0<2000)return hint('Calibrazione… muovi piano il telefono');
+  const p=pose.transform.position,q=pose.transform.orientation;
+  if(lastPose){const dt=(t-lastPose.t)/1000,dp=Math.hypot(p.x-lastPose.p.x,p.y-lastPose.p.y,p.z-lastPose.p.z),
+    dot=Math.abs(q.x*lastPose.q.x+q.y*lastPose.q.y+q.z*lastPose.q.z+q.w*lastPose.q.w),ang=2*Math.acos(Math.min(1,dot))*180/Math.PI;
+    lastPose={t,p,q};if(dp/dt>0.25||ang/dt>30)return hint('Troppo veloce: rallenta')}else{lastPose={t,p,q};return}
+  hint(camOK?'Ok, continua a girare attorno all\'oggetto':'Ok · colori per distanza');
+  for(const view of pose.views){
+    let di=null;try{di=frame.getDepthInformation(view)}catch(e){}if(!di)continue;
+    const cimg=camOK&&view.camera?readCam(view):null;
+    const P=view.projectionMatrix,M=view.transform.matrix,nx=cfg.grid,ny=Math.round(nx*innerHeight/innerWidth);
+    if(!D||D.length!==nx*ny)D=new Float32Array(nx*ny);
+    let fast=false;try{const W=di.width,H=di.height,m=di.normDepthBufferFromNormView.matrix,sc=di.rawValueToMeters,
+      A=xs.depthDataFormat==='float32'?new Float32Array(di.data):new Uint16Array(di.data);
+      for(let j=0;j<ny;j++){const v=(j+0.5)/ny;for(let i=0;i<nx;i++){const u=(i+0.5)/nx,
+        bx=Math.min(W-1,Math.max(0,(m[0]*u+m[4]*v+m[12])*W|0)),by=Math.min(H-1,Math.max(0,(m[1]*u+m[5]*v+m[13])*H|0));D[j*nx+i]=A[by*W+bx]*sc}}fast=true}catch(e){}
+    if(!fast)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)D[j*nx+i]=di.getDepthInMeters((i+0.5)/nx,(j+0.5)/ny);
+    for(let j=1;j<ny-1;j++){const v=(j+0.5)/ny;for(let i=1;i<nx-1;i++){const u=(i+0.5)/nx,k0=j*nx+i;
+      if(cfg.center&&(u<0.2||u>0.8||v<0.18||v>0.78))continue;
+      const d=D[k0];if(!(d>0.08)||d>cfg.maxD)continue;
+      const gr=Math.max(Math.abs(D[k0+1]-D[k0-1]),Math.abs(D[k0+nx]-D[k0-nx]))/d;if(gr>0.08)continue;
+      const xn=u*2-1,yn=1-v*2,x=d*(xn+P[8])/P[0],y=d*(yn+P[9])/P[5],z=-d;
+      let r,g,b;
+      if(cimg){const px=Math.min(cimg.w-1,u*cimg.w|0),py=Math.min(cimg.h-1,(cfg.flipCol?v:1-v)*cimg.h|0),k=(py*cimg.w+px)*4;r=lin(cimg.px[k]/255);g=lin(cimg.px[k+1]/255);b=lin(cimg.px[k+2]/255)}
+      else{tmpC.setHSL(0.72*d/cfg.maxD,0.85,0.55);r=tmpC.r;g=tmpC.g;b=tmpC.b}
+      addPoint(M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],r,g,b);
+    }}
+  }
+  arGeo.setDrawRange(0,pn);
+  /* sulla GPU vanno solo i punti nuovi dell'anteprima */
+  if(pn>pupl)for(const a of [arGeo.attributes.position,arGeo.attributes.color]){
+    if(a.clearUpdateRanges){a.clearUpdateRanges();a.addUpdateRange(pupl*3,(pn-pupl)*3)}else a.updateRange={offset:pupl*3,count:(pn-pupl)*3};a.needsUpdate=true}
+  pupl=pn;
+  $('xrCnt').textContent=n.toLocaleString('it-IT')+' punti'+(n>=MAX?' · memoria piena':'');
+}
+
+renderer.setAnimationLoop((t,frame)=>{
+  if(frame&&xs){if(scanning&&t-lastT>200){lastT=t;sample(frame,t)}}
+  else controls.update();
+  renderer.render(scene,cam);
+});
+</script>
+<script type="module">
+/* ================= SCANSIONE GUIDATA ================= */
+{
+const $=id=>document.getElementById(id);
+const AZ=36,RINGS=[{name:'di lato',lo:3,hi:25,need:0.75},{name:'un po\' dall\'alto',lo:25,hi:50,need:0.75},{name:'dall\'alto',lo:50,hi:78,need:0.5}];
+let stream=null,track=null,running=false,shots=[],cells,alpha0=null,heading=0,pitch=0,rot=0,lastShot=0,sharpHist=[],busy=false,msgLast='',spokeAt=0,loop=null,meta=[];
+const small=document.createElement('canvas'),sctx=small.getContext('2d',{willReadFrequently:true}),big=document.createElement('canvas');
+const resetCells=()=>{cells=RINGS.map(()=>new Uint8Array(AZ))};resetCells();
+
+/* elenco fotocamere */
+async function listCams(){try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput');const s=$('gCam');
+  d.forEach((c,i)=>{if([...s.options].some(o=>o.value===c.deviceId))return;const o=document.createElement('option');o.value=c.deviceId;o.textContent=c.label||('Fotocamera '+(i+1));s.appendChild(o)})}catch(e){}}
+
+/* sensori: bussola per il giro, inclinazione per l'altezza, giroscopio per la velocità */
+function onOri(e){if(e.alpha==null)return;heading=e.alpha;pitch=Math.max(0,90-(e.beta??90));}
+let lastAbs=0;addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null){lastAbs=performance.now();onOri(e)}});addEventListener('deviceorientation',e=>{if(performance.now()-lastAbs>1000)onOri(e)});
+addEventListener('devicemotion',e=>{const r=e.rotationRate;if(r)rot=Math.hypot(r.alpha||0,r.beta||0,r.gamma||0)});
+
+const say=(t,cls='')=>{const m=$('gMsg');if(m.textContent!==t){m.textContent=t;m.className=cls}
+  if($('gVoice').checked&&t!==msgLast&&performance.now()-spokeAt>2500&&'speechSynthesis' in window){msgLast=t;spokeAt=performance.now();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[✓→←]/g,''));u.lang='it-IT';u.rate=1.1;speechSynthesis.speak(u)}};
+
+function measure(v){ // nitidezza (varianza del laplaciano) e luminosità su un'immagine ridotta
+  const w=160,h=Math.round(160*v.videoHeight/v.videoWidth)||120;small.width=w;small.height=h;sctx.drawImage(v,0,0,w,h);
+  const d=sctx.getImageData(0,0,w,h).data,g=new Float32Array(w*h);let sum=0;
+  for(let i=0;i<w*h;i++){g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;sum+=g[i]}
+  let m=0,m2=0,c=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];m+=l;m2+=l*l;c++}
+  m/=c;return{sharp:m2/c-m*m,light:sum/(w*h)}}
+
+function drawMap(az,ring){
+  const R=[[92,72],[68,50],[46,28]];let s='';
+  for(let r=0;r<3;r++)for(let a=0;a<AZ;a++){
+    const a0=(a/AZ)*2*Math.PI-Math.PI/2+0.01,a1=((a+1)/AZ)*2*Math.PI-Math.PI/2-0.01,[ro,ri]=R[r];
+    const p=(rad,an)=>`${(rad*Math.cos(an)).toFixed(1)},${(rad*Math.sin(an)).toFixed(1)}`;
+    const fill=cells[r][a]?'#2ee6a8':(r===ring&&a===az?'#ffffff':'#ffffff26');
+    s+=`<path d="M${p(ro,a0)}A${ro},${ro} 0 0 1 ${p(ro,a1)}L${p(ri,a1)}A${ri},${ri} 0 0 0 ${p(ri,a0)}Z" fill="${fill}"/>`}
+  s+=`<circle r="22" fill="#0b0f14"/><text y="6" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${Math.round(coverage()*100)}%</text>`;
+  $('gMap').innerHTML=s}
+const ringFrac=r=>cells[r].reduce((a,b)=>a+(b?1:0),0)/AZ;
+function coverage(){let got=0,need=0;RINGS.forEach((R,r)=>{need+=R.need;got+=Math.min(R.need,ringFrac(r))});return got/need}
+const ringOf=p=>RINGS.findIndex(R=>p>=R.lo&&p<R.hi);
+
+async function shoot(az,ring,q){
+  busy=true;const v=$('gv');big.width=v.videoWidth;big.height=v.videoHeight;big.getContext('2d').drawImage(v,0,0);
+  const blob=await new Promise(r=>big.toBlob(r,'image/jpeg',0.93));busy=false;if(!blob)return;
+  const n=shots.length+1,name=`foto_${String(n).padStart(3,'0')}.jpg`;
+  shots.push({name,blob});meta.push({file:name,azimut:Math.round(((heading-alpha0)+720)%360),inclinazione:Math.round(pitch),anello:ring,nitidezza:Math.round(q.sharp),luce:Math.round(q.light),w:big.width,h:big.height,t:Date.now()});
+  cells[ring][az]=1;lastShot=performance.now();
+  $('gCount').textContent=n+' foto';$('gFlash').style.opacity=1;setTimeout(()=>$('gFlash').style.opacity=0,180);try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
+}
+
+function tick(){
+  if(!running)return;const v=$('gv');if(!v.videoWidth){loop=setTimeout(tick,100);return}
+  const q=measure(v);sharpHist.push(q.sharp);if(sharpHist.length>40)sharpHist.shift();
+  const ref=[...sharpHist].sort((a,b)=>a-b)[Math.floor(sharpHist.length*0.7)]||q.sharp,sharpOK=sharpHist.length<8?q.sharp>15:q.sharp>=ref*0.7&&q.sharp>15;
+  $('gQ').textContent='nitidezza '+(sharpOK?'ok':'bassa');
+  if(alpha0===null)alpha0=heading;
+  const az=Math.floor((((heading-alpha0)+720)%360)/(360/AZ))%AZ,ring=ringOf(pitch);
+  drawMap(az,ring);$('gCov').textContent='copertura '+Math.round(coverage()*100)+'%';
+  const now=performance.now();
+  if(coverage()>=0.999){say('Fatto! Copertura completa ✓ Tocca Fine','ok');}
+  else if(q.light<45)say('Serve più luce','warn');
+  else if(rot>50)say('Più piano…','warn');
+  else if(ring<0)say(pitch<3?'Inclina un po\' il telefono verso l\'oggetto':'Troppo dall\'alto, abbassa un po\'','warn');
+  else if(!sharpOK)say('Immagine mossa: fermati un attimo','warn');
+  else{
+    const done=ringFrac(ring)>=RINGS[ring].need;
+    if(done){const other=RINGS.findIndex((R,r)=>ringFrac(r)<R.need);
+      say(other>ring?'Giro completato ✓ Ora alza il telefono e inquadra più dall\'alto':'Giro completato ✓ Ora abbassati e inquadra più di lato','ok');}
+    else if(!cells[ring][az]){
+      if(now-lastShot>450&&rot<35&&!busy){shoot(az,ring,q);say('Così va bene ✓ continua a girare','ok')}
+      else say('Così va bene, tieni fermo…','ok');}
+    else{ // casella già presa: indica la direzione verso quella libera più vicina
+      let best=null;for(let k=1;k<=AZ/2;k++){if(!cells[ring][(az+k)%AZ]){best=1;break}if(!cells[ring][(az-k+AZ)%AZ]){best=-1;break}}
+      say(best===-1?'← Continua a girare attorno all\'oggetto':'Continua a girare attorno all\'oggetto →');}
+  }
+  loop=setTimeout(tick,110);
+}
+
+async function openCam(){
+  const id=$('gCam').value;
+  const c={audio:false,video:{...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}}),width:{ideal:3264},height:{ideal:2448}}};
+  try{stream=await navigator.mediaDevices.getUserMedia(c)}catch(e){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}
+  track=stream.getVideoTracks()[0];
+  try{const cap=track.getCapabilities?track.getCapabilities():{};const adv={};
+    if(cap.focusMode&&cap.focusMode.includes('continuous'))adv.focusMode='continuous';
+    if(cap.exposureMode&&cap.exposureMode.includes('continuous'))adv.exposureMode='continuous';
+    if(cap.whiteBalanceMode&&cap.whiteBalanceMode.includes('continuous'))adv.whiteBalanceMode='continuous';
+    if(cap.zoom)adv.zoom=Math.max(cap.zoom.min||1,1);
+    if(Object.keys(adv).length)await track.applyConstraints({advanced:[adv]})}catch(e){}
+  $('gv').srcObject=stream;await $('gv').play().catch(()=>{});listCams();
+}
+function closeCam(){running=false;clearTimeout(loop);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;try{speechSynthesis.cancel()}catch(e){}}
+
+$('gOpen').onclick=async()=>{
+  $('guide').hidden=false;$('gDone').hidden=true;
+  try{await openCam()}catch(e){$('guide').hidden=true;alertBox('Fotocamera non disponibile: '+e.message);return}
+  drawMap(-1,-1);say('Metti l\'oggetto dentro il cerchio e tocca Avvia');
+  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
+};
+$('gStart').onclick=()=>{if(running){running=false;$('gStart').textContent='Riprendi';say('In pausa');return}
+  running=true;$('gStart').textContent='Pausa';if(alpha0===null)alpha0=heading;say('Parti da qui: gira lentamente attorno all\'oggetto','ok');tick()};
+$('gStop').onclick=()=>{running=false;clearTimeout(loop);$('gStart').textContent='Riprendi';showDone()};
+$('gExit').onclick=()=>{closeCam();$('guide').hidden=true};
+$('gMore').onclick=()=>{$('gDone').hidden=true};
+$('gNew').onclick=()=>{shots=[];meta=[];resetCells();alpha0=null;sharpHist=[];$('gCount').textContent='0 foto';$('gDone').hidden=true;$('gStart').textContent='Avvia';drawMap(-1,-1);say('Metti l\'oggetto dentro il cerchio e tocca Avvia')};
+function showDone(){
+  $('gDone').hidden=false;$('gSum').textContent=`${shots.length} foto · copertura ${Math.round(coverage()*100)}% · ${RINGS.map((R,r)=>R.name+' '+Math.round(ringFrac(r)*100)+'%').join(' · ')}`;
+  $('gThumbs').innerHTML='';shots.slice(-60).forEach(s=>{const i=document.createElement('img');i.src=URL.createObjectURL(s.blob);$('gThumbs').appendChild(i)});
+  if(coverage()<0.6)$('gSum').textContent+=' — conviene completare ancora qualche giro';
+}
+function alertBox(t){const el=$('toast');if(el){el.textContent=t;el.hidden=false;setTimeout(()=>el.hidden=true,6000)}}
+
+/* ZIP senza compressione (le JPEG sono già compresse) */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+async function makeZip(files){
+  const parts=[],central=[];let off=0;const enc=new TextEncoder();
+  for(const f of files){const data=f.data||new Uint8Array(await f.blob.arrayBuffer()),nm=enc.encode(f.name),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    central.push(c.buffer,nm);off+=30+nm.length+data.length}
+  const csize=central.reduce((a,b)=>a+(b.byteLength??b.length),0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...central,e.buffer],{type:'application/zip'})}
+$('gZip').onclick=async()=>{
+  if(!shots.length)return alertBox('Nessuna foto');
+  $('gZip').textContent='Preparo lo ZIP…';$('gZip').disabled=true;
+  const files=[...shots,{name:'scansione.json',data:new TextEncoder().encode(JSON.stringify({app:'Scanner 3D guidato',foto:meta},null,1))}];
+  const z=await makeZip(files),d=new Date(),ts=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(z);a.download=`foto_scansione_${ts}.zip`;document.body.appendChild(a);a.click();a.remove();
+  $('gZip').textContent=`Scarica ZIP delle foto (${(z.size/1048576).toFixed(0)} MB)`;$('gZip').disabled=false;
+};
+}
+</script>
+</body>
+</html>
