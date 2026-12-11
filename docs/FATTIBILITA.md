@@ -95,10 +95,10 @@ Tutto quello che serve è già in casa o si stampa su carta.
 
 | Serve | Versione gratuita | Perché funziona |
 |---|---|---|
-| Piatto rotante | **Foglio A4 da `tools/disco_rotante.py`** (24 tacche da 15°, motivo casuale, 4 marker ArUco a 120,0 mm, barra di controllo da 100 mm) incollato su un cartone, sopra un piatto da cucina rovesciato o un vassoio girevole, se c'è | Il software ricalcola comunque la posizione esatta di ogni foto: le tacche servono solo a non saltare posizioni. I marker danno la **scala**. |
+| Piatto rotante | **Piatto girevole IKEA SNUDDA (Ø 39 cm, già in casa)** coperto dal disco di carta Ø 380 mm di `tools/disco_rotante.py`: 4 spicchi su 4 fogli A4, con 24 tacche da 15°, tacche piccole ogni 5°, motivo casuale, 4 marker ArUco a 180,0 mm e barra di controllo da 100 mm su ogni foglio. Senza SNUDDA c'è la versione A4 da Ø 180 mm (`--formato a4`) | Il software ricalcola comunque la posizione esatta di ogni foto: le tacche servono solo a non saltare posizioni. I marker danno la **scala**. |
 | Motore | **La tua mano**: una tacca tra una foto e l'altra | 72 foto in circa 10-15 minuti invece di 5 **[S]**. Nessuna differenza di qualità. |
 | Scatto senza toccare il telefono | **Pulsante della S-Pen** (telecomando Bluetooth già incluso), oppure i **comandi vocali** della fotocamera Samsung, oppure il timer da 2 s | Il telefono non si muove, quindi niente foto mosse. |
-| Treppiede | Pila di libri o scatola, con il telefono appoggiato e fermato con un elastico | Per 3 altezze basta aggiungere o togliere un libro. |
+| Treppiede | **Porta-telefono fisso** (o pila di libri), che non si tocca per tutto il giro | Gira solo il piatto: il telefono resta immobile, quindi niente foto mosse e distanza sempre uguale. |
 | Luce diffusa | **Finestra con cielo coperto**, oppure luce indiretta. Lato in ombra schiarito con un foglio bianco o la stagnola come pannello riflettente. Mai sole diretto né flash. | Luce morbida = niente ombre nette che "si muovono" sulla texture. |
 | Sfondo uniforme | Parete bianca o grigia, oppure un lenzuolo stirato, dietro e sotto il disco | Lo sfondo fermo non deve avere dettagli (§3.2). |
 | Riflessi lucidi | Prima scelta: scegliere statuine **opache**. Poi c'è un polarizzatore **recuperato gratis** da un vecchio schermo LCD rotto (calcolatrice, monitor, cornice digitale): un pezzetto davanti all'obiettivo, ruotato fino a far sparire i riflessi | La maggior parte delle statuine dipinte è già opaca. |
@@ -106,6 +106,34 @@ Tutto quello che serve è già in casa o si stampa su carta.
 | Ritocco e animazione | Blender, Animatore 3D, `gltf-transform` | Tutti gratuiti e open source. |
 
 **Costo totale: 0 €** (solo un foglio A4 e un po' d'inchiostro).
+
+### 3.0 bis Guida di scatto con SNUDDA e telefono fisso
+
+**Preparazione (una volta sola, circa 20 min):**
+1. `python tools/disco_rotante.py` crea `disco_snudda_1.png` … `disco_snudda_4.png`. Stampa su A4 **al 100 %** ("Dimensioni effettive"), senza "Adatta alla pagina".
+2. Su ogni foglio misura la barra: deve essere **100 mm**. Se è 97-99 mm la stampante ha ridotto il foglio: ristampa.
+3. Ritaglia ogni spicchio lungo l'arco e lungo i due lati dritti. Il cerchietto sull'angolo è il centro del disco.
+4. Unisci i 4 spicchi (1 in alto a sinistra, poi in senso orario) con nastro adesivo **sotto**. Controlla con il righello: i centri dei marker 0 e 1 devono distare **180 mm ±1**.
+5. Appoggia il disco sullo SNUDDA, centrato (il disco da 380 mm lascia 5 mm di legno tutto attorno), e fissalo con 4 pezzetti di nastro sul bordo.
+6. Metti una **freccia fissa** (nastro di carta sul tavolo) che tocca il bordo del disco: è l'indice che legge le tacche.
+
+**Posizione del telefono [S, dal calcolo della §1.2]:**
+- Statuina al centro del disco, con il muso verso la tacca 0.
+- Obiettivo a **35-45 cm dal centro della statuina**, cioè circa 15-25 cm oltre il bordo dello SNUDDA.
+- La statuina deve occupare il 50-70 % dell'inquadratura e restare tutta dentro anche quando gira (controlla con la coda verso il telefono).
+- Il disco deve vedersi in ogni foto (almeno una fascia), perché aiuta l'allineamento.
+
+**Sequenza: 3 giri × 24 foto = 72 foto, circa 15 minuti:**
+
+| Giro | Altezza del telefono | Angolo | Foto |
+|---|---|---|---|
+| 1 | obiettivo a metà altezza della statuina | ≈ 0-10° | 24, una per tacca grande (0 → 23) |
+| 2 | più in alto, inclinato verso il basso | ≈ 30° | 24 |
+| 3 | ancora più in alto | ≈ 55-60° | 24 |
+
+Ad ogni tacca: gira lo SNUDDA di una tacca grande (15°) sotto la freccia, aspetta 1 secondo che la statuina smetta di oscillare, poi scatta con la **S-Pen**. Tra un giro e l'altro sposta solo il porta-telefono, mai la statuina. Se ti accorgi di aver saltato una tacca, rifai quella foto subito: `controlla_foto.py` la segnalerebbe come "buco nel giro".
+
+Opzionale: un quarto giro con la statuina **sdraiata sul fianco** (16 foto) per vedere la pancia e le zampe da sotto.
 
 ### 3.1 Schema (banco completo, opzionale)
 
@@ -241,13 +269,14 @@ Tre script funzionanti e commentati. Provati in questo ambiente con **dati sinte
 - **Prova fatta [V]:** su una nuvola sintetica del coniglio di Stanford (190.800 punti con tavolo e rumore) ha prodotto in circa 4 s una mesh da 50.000 triangoli. Il lato lungo era 155,8 mm contro 155,7 mm reali, il GLB pesava 1,3 MB ed era valido. Con `--stampa` la mesh risultava chiusa (0 bordi aperti) e senza autointersezioni. Su una nuvola sintetica volutamente "sporca" (superfici interne) la riparazione è stata correttamente scartata con un avviso.
 
 **`tools/disco_rotante.py`** (OpenCV) crea il piatto rotante di carta da stampare su A4 al 100 %.
-- **Prova fatta [V]:** i 4 marker vengono riconosciuti da OpenCV, e la distanza misurata tra i centri è 120,06 mm contro 120,0 mm previsti.
+- Formato predefinito: disco Ø 380 mm per lo SNUDDA (Ø 39 cm, misura dal [sito IKEA](https://www.ikea.com/ie/en/p/snudda-lazy-susan-solid-wood-90074483) **[V]**) in 4 spicchi A4. `--formato a4` crea il disco da 180 mm su un foglio, `--diametro-mm` serve per altri piatti girevoli.
+- **Prova fatta [V]:** dopo aver rimontato al computer i 4 spicchi, OpenCV riconosce tutti e 4 i marker. La distanza tra i centri dei marker 0 e 1 è 180,0 mm, come previsto. Nessun marker e nessun numero cade sulle linee di taglio.
 
 **Come provarli** (sul PC; dal telefono si fanno solo le foto):
 ```bash
 pip install opencv-python-headless numpy pillow open3d pymeshfix
 # 1) scarica lo ZIP dalla "Scansione guidata" dello Scanner3d oppure copia le foto Pro dal telefono
-python tools/disco_rotante.py            # stampa disco_rotante_A4.png al 100%
+python tools/disco_rotante.py            # 4 fogli A4 per lo SNUDDA: stampa al 100%
 python tools/controlla_foto.py foto_dino.zip --copia-buone buone/
 # 2) prova con un PLY della modalità AR (in metri)
 python tools/nuvola_a_mesh.py scansione.ply --togli-piano --lunghezza-mm 180
@@ -260,7 +289,7 @@ Si possono usare anche su Android con Termux + Python, ma Open3D non ha pacchett
 
 | Passo | Cosa | Costo | Tempo | "Fatto" quando… |
 |---|---|---|---|---|
-| **0. Oggi** | Statuina su un foglio di giornale, girata a mano di circa 15° alla volta, luce da finestra con cielo coperto, telefono fermo su una pila di libri. Impostazioni Pro della §1.3. 3 giri a 3 altezze = 72 foto. | 0 € | 1 h | `controlla_foto.py` dice **OK** con almeno 60 foto valide. |
+| **0. Oggi** | Disco di carta sullo SNUDDA, telefono fisso sul porta-telefono, piatto girato a mano di una tacca alla volta (guida in §3.0 bis), luce da finestra con cielo coperto, impostazioni Pro della §1.3. 3 giri a 3 altezze = 72 foto. | 0 € | 1 h | `controlla_foto.py` dice **OK** con almeno 60 foto valide. |
 | **1. Prima ricostruzione** | COLMAP (CPU) + OpenMVS sull'HP 250 G10 (§4.A bis) | 0 € | 1,5-2,5 h di calcolo | Mesh in **un pezzo**, nessun buco > 1 cm² tranne la base, lunghezza entro **±1 %** rispetto al calibro. |
 | **2. GLB leggero** | Blender: riduzione, UV, bake; poi `gltf-transform` | 0 € | 1 h | `validate` senza errori, **< 5 MB**, 15-30 mila triangoli, ≥ 30 fps nel visualizzatore su S22. |
 | **3. Animazioni** | Animatore 3D: scheletro + 5 clip (`idle`, `cammina`, `ruggisce`, `mangia`, `attacca`) | 0 € | 1 h | Le 5 clip con questi nomi esatti partono in un visualizzatore Three.js. |
