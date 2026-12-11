@@ -29,7 +29,7 @@ input[type=file]{display:none}
 #info{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .pill{background:#0b0f14d9;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13.5px}
 #meas{font-weight:700;color:var(--acc)}
-#sheet{position:fixed;left:0;right:0;bottom:0;max-height:75%;overflow:auto;background:var(--pan);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 16px max(20px,env(safe-area-inset-bottom))}
+#sheet,.sheet2{position:fixed;left:0;right:0;bottom:0;max-height:75%;overflow:auto;background:var(--pan);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 16px max(20px,env(safe-area-inset-bottom))}
 #busy{position:fixed;inset:0;display:grid;place-items:center;background:#0b0f14e6;text-align:center;padding:24px}
 #busy .bx{max-width:320px}.prog{height:6px;background:#223044;border-radius:6px;overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #xrui{position:fixed;inset:0;pointer-events:none;font-family:system-ui,sans-serif;color:#fff}
@@ -91,16 +91,25 @@ input[type=file]{display:none}
   </div>
 
   <div class="card">
+    <span class="tag">GLB · glTF · STL · OBJ · PLY</span>
+    <h2>Apri un modello 3D</h2>
+    <p>Guarda, misura e converti un modello che hai già, per esempio quello ricostruito da Claude o una scansione PLY salvata prima. Da una nuvola PLY puoi anche creare la mesh.</p>
+    <label class="btn" for="openF" style="width:100%">Apri file…</label>
+    <input type="file" id="openF" accept=".glb,.gltf,.stl,.obj,.ply,model/gltf-binary,model/gltf+json,model/stl">
+  </div>
+
+  <div class="card">
     <h2>Consigli</h2>
-    <p style="margin:0">Luce uniforme, niente superfici a specchio o nere lucide. Per pezzi meccanici, appoggiali su un piano opaco con texture. Il file PLY si apre in MeshLab, CloudCompare o Blender.</p>
+    <p style="margin:0">Luce uniforme, niente superfici a specchio o nere lucide. Per pezzi meccanici, appoggiali su un piano opaco con texture. Con <b>Mesh</b> trasformi la nuvola di punti in una superficie chiusa, pronta da esportare in STL (stampa 3D, in millimetri), OBJ o GLB. PLY, OBJ e GLB si aprono in Blender, MeshLab e CloudCompare.</p>
   </div>
 </section>
 
 <div id="info" hidden><span class="pill" id="cnt">0 punti</span><span class="pill" id="meas" hidden></span></div>
 <div id="bar" hidden>
   <button id="bMeas">Misura</button>
+  <button id="bMesh">Mesh</button>
   <button id="bSet">Regola</button>
-  <button id="bExp" class="pri">Esporta PLY</button>
+  <button id="bExp" class="pri">Esporta</button>
   <button id="bNew">Nuova</button>
 </div>
 
@@ -117,8 +126,29 @@ input[type=file]{display:none}
     <label class="s">Filtro rumore: osservazioni minime per punto <output id="o_minH"></output></label><input type="range" id="minH" min="1" max="10" step="1" value="3">
     <label class="s">Rimuovi punti isolati <output id="o_iso"></output></label><input type="range" id="iso" min="0" max="30" step="1" value="8">
   </div>
-  <label class="s">Dimensione punti <output id="o_psz"></output></label><input type="range" id="psz" min="1" max="12" step="1" value="4">
+  <div id="sMesh">
+    <label class="s">Dettaglio mesh <output id="o_mres"></output></label><input type="range" id="mres" min="60" max="240" step="10" value="150">
+    <label class="s">Levigatura mesh <output id="o_msm"></output></label><input type="range" id="msm" min="0" max="6" step="1" value="2">
+    <label class="c"><input type="checkbox" id="mSolid" checked>Foto AI: mesh solida con retro piatto (stampabile)</label>
+  </div>
+  <div id="sFile">
+    <label class="s">Dimensione reale: lato più lungo in millimetri</label>
+    <div class="row"><input type="number" id="fLen" inputmode="decimal" min="0.1" step="any" style="min-height:44px;font-size:16px;background:#223044;color:#e8eef5;border:0;border-radius:10px;padding:0 10px"><button id="fApply" style="flex:0 0 auto">Applica</button></div>
+  </div>
+  <label class="s" id="lPsz">Dimensione punti <output id="o_psz"></output></label><input type="range" id="psz" min="1" max="12" step="1" value="4">
   <button class="pri" id="sClose" style="width:100%;margin-top:14px">Chiudi</button>
+</div>
+
+<div id="exp" class="sheet2" hidden>
+  <h2 style="margin:0 0 4px;font-size:19px">Esporta</h2>
+  <p id="expInfo" style="margin:0 0 12px;color:var(--mut);font-size:14px"></p>
+  <div class="row" style="flex-direction:column">
+    <button class="pri" data-f="stl">STL · stampa 3D (mm)</button>
+    <button data-f="obj">OBJ · mesh con colori (mm)</button>
+    <button data-f="glb">GLB · mesh con colori (Blender, web, AR)</button>
+    <button data-f="ply">PLY · nuvola di punti</button>
+  </div>
+  <button id="expClose" style="width:100%;margin-top:10px">Annulla</button>
 </div>
 
 <div id="busy" hidden><div class="bx"><div id="busyT">Elaborazione…</div><div class="prog"><i id="busyP"></i></div></div></div>
@@ -174,12 +204,12 @@ const busy=(on,txt,p)=>{$('busy').hidden=!on;if(txt)$('busyT').textContent=txt;$
 
 /* ---------- impostazioni ---------- */
 const cfg={};
-const fmt={maxD:v=>v.toFixed(1)+' m',vox:v=>(v*1000).toFixed(0)+' mm',grid:v=>v+' col.',fov:v=>v+'°',near:v=>v.toFixed(2)+' m',far:v=>v.toFixed(1)+' m',cut:v=>Math.round(v*100)+'%',step:v=>v+' px',minH:v=>v+'×',iso:v=>v?v+' vicini':'spento',psz:v=>v};
+const fmt={maxD:v=>v.toFixed(1)+' m',vox:v=>(v*1000).toFixed(0)+' mm',grid:v=>v+' col.',fov:v=>v+'°',near:v=>v.toFixed(2)+' m',far:v=>v.toFixed(1)+' m',cut:v=>Math.round(v*100)+'%',step:v=>v+' px',minH:v=>v+'×',iso:v=>v?v+' vicini':'spento',psz:v=>v,mres:v=>v<=90?'basso':v<=170?'medio':'alto',msm:v=>v?v+' passi':'spenta'};
 const store=(()=>{try{return JSON.parse(localStorage.getItem('scan3d')||'{}')}catch(e){return{}}})();
 for(const k in fmt){const el=$(k);if(store[k]!=null)el.value=store[k];const up=()=>{cfg[k]=+el.value;$('o_'+k).textContent=fmt[k](cfg[k])};up();
   el.addEventListener('input',()=>{up();try{store[k]=el.value;localStorage.setItem('scan3d',JSON.stringify(store))}catch(e){}
-    if(['fov','near','far','cut','step'].includes(k))rebuildAI();else if(k==='minH'||k==='iso')buildView();else if(k==='psz')setSize()})}
-for(const k of ['camCol','flipCol','edge','rawD','center']){const el=$(k);cfg[k]=el.checked;el.addEventListener('change',()=>{cfg[k]=el.checked;if(k==='edge')rebuildAI()})}
+    if(['fov','near','far','cut','step'].includes(k))rebuildAI();else if(k==='minH'||k==='iso')buildView();else if(k==='psz')setSize();else if(k==='mres'||k==='msm')remesh()})}
+for(const k of ['camCol','flipCol','edge','rawD','center','mSolid']){const el=$(k);cfg[k]=el.checked;el.addEventListener('change',()=>{cfg[k]=el.checked;if(k==='edge')rebuildAI();else if(k==='mSolid')remesh()})}
 
 /* ---------- scena ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -188,6 +218,7 @@ renderer.setClearColor(0x0b0f14,1);$('stage').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.005,200);cam.position.set(0,0,1);
 const controls=new OrbitControls(cam,renderer.domElement);controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,1.6));const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(0.5,1,1);cam.add(sun);scene.add(cam);
 addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 const MAX=600000;
@@ -207,6 +238,7 @@ function resetData(){n=0;pn=0;pupl=0;vox.clear();arGeo.setDrawRange(0,0)}
 /* ---------- vista 3D ---------- */
 function setSize(){if(vCloud)vCloud.material.size=viewSize*0.0009*cfg.psz}
 function buildView(){
+  if(model&&model.userData.gen)dropModel();
   if(vCloud){scene.remove(vCloud);vCloud.geometry.dispose()}
   if(grid){scene.remove(grid);grid=null}
   clearMeasure();
@@ -222,13 +254,141 @@ function buildView(){
   g.computeBoundingBox();g.computeBoundingSphere();
   vCloud=new THREE.Points(g,new THREE.PointsMaterial({vertexColors:true,sizeAttenuation:true}));scene.add(vCloud);
   const bs=g.boundingSphere;viewSize=Math.max(bs.radius*2,0.05);setSize();
-  if(!view.fitted){controls.target.copy(bs.center);cam.position.copy(bs.center).add(new THREE.Vector3(0,viewSize*0.15,viewSize*1.1));controls.update();view.fitted=true}
+  if(!view.fitted)fitView(bs);
   if(metric&&m){const s=Math.ceil(viewSize*1.5*10)/10;grid=new THREE.GridHelper(s,Math.round(s*10),0x2ee6a8,0x243040);grid.position.set(bs.center.x,g.boundingBox.min.y,bs.center.z);scene.add(grid)}
   $('cnt').textContent=m.toLocaleString('it-IT')+' punti'+(metric?' · scala reale':' · scala stimata');
 }
 const view={fitted:false};
-function showViewer(){$('home').hidden=true;$('bar').hidden=false;$('info').hidden=false;$('sAI').hidden=metric;$('sXR').hidden=!metric;arCloud.visible=false;view.fitted=false;buildView()}
-$('bNew').onclick=()=>{$('home').hidden=false;$('bar').hidden=true;$('info').hidden=true;$('sheet').hidden=true;setMeasure(false)};
+function fitView(bs){viewSize=Math.max(bs.radius*2,1e-4);cam.near=viewSize/2000;cam.far=viewSize*200;cam.updateProjectionMatrix();
+  const vf=cam.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect),dist=bs.radius/Math.sin(Math.min(vf,hf))*1.05;
+  controls.target.copy(bs.center);cam.position.copy(bs.center).add(new THREE.Vector3(0,0.14,1).normalize().multiplyScalar(dist));controls.update();view.fitted=true}
+function showViewer(){$('home').hidden=true;$('bar').hidden=false;$('info').hidden=false;$('sAI').hidden=metric;$('sXR').hidden=!metric;arCloud.visible=false;view.fitted=false;buildView();meshUI()}
+$('bNew').onclick=()=>{$('home').hidden=false;$('bar').hidden=true;$('info').hidden=true;$('sheet').hidden=true;$('exp').hidden=true;setMeasure(false);dropModel();
+  if(vCloud){scene.remove(vCloud);vCloud.geometry.dispose();vCloud=null}if(grid){scene.remove(grid);grid=null}fromFile=false;lastAI=null};
+
+/* ---------- mesh ---------- */
+let model=null,fromFile=false;
+const meshMat=()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85,metalness:0,side:THREE.DoubleSide});
+function dropModel(){if(!model)return;scene.remove(model);model.traverse(o=>{if(o.geometry)o.geometry.dispose()});model=null;meshUI()}
+function meshUI(){const has=!!model,pts=!!vCloud;$('bMesh').hidden=!pts;$('bMesh').textContent=has&&model.visible?'Punti':'Mesh';$('bMesh').classList.toggle('on',has&&model.visible);
+  $('sMesh').hidden=!pts;$('sAI').hidden=metric||!pts;$('sXR').hidden=!metric||!pts;$('lPsz').hidden=$('psz').hidden=!pts;
+  $('sFile').hidden=!(has&&!model.userData.gen&&!pts);if(!$('sFile').hidden)$('fLen').value=Math.round(maxSide()*10000)/10}
+const maxSide=()=>{const z=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());return Math.max(z.x,z.y,z.z)};
+function fileInfo(){const b=new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3());let tri=0;model.traverse(o=>{if(o.isMesh){const g=o.geometry;tri+=g.index?g.index.count/3:g.attributes.position.count/3}});
+  $('cnt').textContent=Math.round(tri).toLocaleString('it-IT')+' triangoli · '+[sz.x,sz.y,sz.z].map(v=>(v*1000).toFixed(0)).join(' × ')+' mm'}
+$('fApply').onclick=()=>{const v=parseFloat(String($('fLen').value).replace(',','.'));if(!model||!(v>0))return toast('Scrivi la misura in millimetri, per esempio 120');
+  model.scale.multiplyScalar(v/1000/maxSide());model.updateMatrixWorld(true);clearMeasure();fitView(new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere()));fileInfo();
+  toast('Scala aggiornata: lato più lungo '+v+' mm. Gli export useranno questa misura.')};
+function geoFrom(m){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.pos,3));g.setAttribute('color',new THREE.BufferAttribute(m.col,3));
+  g.setIndex(new THREE.BufferAttribute(m.idx,1));g.computeVertexNormals();g.computeBoundingSphere();return g}
+const tick=()=>new Promise(r=>setTimeout(r,40));
+async function makeMesh(){
+  if(!vCloud)return null;
+  busy(true,'Creo la mesh…',30);await tick();
+  try{
+    let m;
+    if(!metric&&lastAI)m=meshFromDepth(aiGrid(),{solid:cfg.mSolid});
+    else{const g=vCloud.geometry;m=meshFromCloud(g.attributes.position.array,g.attributes.color.array,{res:cfg.mres,blur:2,iso:0.5,ppc:3,smooth:cfg.msm})}
+    if(!m.idx.length)throw new Error('nessuna superficie trovata');
+    dropModel();model=new THREE.Mesh(geoFrom(m),meshMat());model.userData.gen=true;scene.add(model);
+    vCloud.visible=false;if(grid)grid.visible=metric;clearMeasure();
+    $('cnt').textContent=(m.idx.length/3).toLocaleString('it-IT')+' triangoli'+(metric?' · scala reale':' · scala stimata');
+    return model;
+  }catch(e){console.error(e);toast('Mesh non riuscita: '+(e.message||e),6000);return null}
+  finally{busy(false);meshUI()}
+}
+let remeshT=0;function remesh(){if(!model||!model.userData.gen||!model.visible)return;clearTimeout(remeshT);remeshT=setTimeout(makeMesh,400)}
+$('bMesh').onclick=async()=>{
+  if(model&&model.visible){model.visible=false;vCloud.visible=true;clearMeasure();buildCnt();return meshUI()}
+  if(model){model.visible=true;vCloud.visible=false;clearMeasure();$('cnt').textContent=(model.geometry.index.count/3).toLocaleString('it-IT')+' triangoli';return meshUI()}
+  await makeMesh();
+};
+function buildCnt(){$('cnt').textContent=(vCloud.geometry.attributes.position.count).toLocaleString('it-IT')+' punti'+(metric?' · scala reale':' · scala stimata')}
+/* griglia regolare della foto AI (stessi parametri della nuvola) per il bassorilievo */
+function aiGrid(){
+  const {rgba,W,H,dep}=lastAI,st=cfg.step,f=(W/2)/Math.tan(cfg.fov*Math.PI/360),iN=1/cfg.near,iF=1/Math.max(cfg.far,cfg.near+0.05),gw=Math.floor((W-1)/st)+1,gh=Math.floor((H-1)/st)+1;
+  const X=new Float32Array(gw*gh),Y=new Float32Array(gw*gh),Z=new Float32Array(gw*gh),R=new Float32Array(gw*gh),G=new Float32Array(gw*gh),B=new Float32Array(gw*gh);
+  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const x=i*st,y=j*st,d=dep[y*W+x],k=j*gw+i;if(d<cfg.cut)continue;
+    if(cfg.edge){const dr=dep[y*W+Math.min(x+st,W-1)],db=dep[Math.min(y+st,H-1)*W+x];if(Math.abs(d-dr)+Math.abs(d-db)>0.06)continue}
+    const z=1/(d*(iN-iF)+iF),q=(y*W+x)*4;X[k]=(x-W/2)*z/f;Y[k]=-(y-H/2)*z/f;Z[k]=-z;R[k]=lin(rgba[q]/255);G[k]=lin(rgba[q+1]/255);B[k]=lin(rgba[q+2]/255)}
+  return{W,H,st,X,Y,Z,R,G,B}}
+
+/* ---------- apertura file ---------- */
+$('openF').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const ext=(f.name.split('.').pop()||'').toLowerCase();
+  if(!['glb','gltf','stl','obj','ply'].includes(ext))return toast('Formato non supportato: usa GLB, glTF, STL, OBJ o PLY',6000);
+  busy(true,'Apro '+f.name+'…',40);await tick();
+  try{
+    const buf=await f.arrayBuffer();let obj=null,cloud=null;
+    if(ext==='glb'||ext==='gltf'){const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+      const r=await new GLTFLoader().parseAsync(ext==='glb'?buf:new TextDecoder().decode(buf),'');obj=r.scene}
+    else if(ext==='stl'){const {STLLoader}=await import('three/addons/loaders/STLLoader.js');const g=new STLLoader().parse(buf);
+      if(g.hasAttribute('color'))obj=new THREE.Mesh(g,meshMat());else obj=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xb8c4d0,roughness:.7,side:THREE.DoubleSide}));
+      /* gli STL sono quasi sempre in millimetri: li porto in metri per misure corrette */
+      g.computeBoundingBox();const sz=g.boundingBox.getSize(new THREE.Vector3()).length();if(sz>2)g.scale(0.001,0.001,0.001)}
+    else if(ext==='obj'){const {OBJLoader}=await import('three/addons/loaders/OBJLoader.js');obj=new OBJLoader().parse(new TextDecoder().decode(buf));
+      const mm=/unita: mm/.test(new TextDecoder().decode(buf.slice(0,200)));
+      obj.traverse(o=>{if(o.isMesh){if(mm)o.geometry.scale(0.001,0.001,0.001);o.material=o.geometry.hasAttribute('color')?meshMat():new THREE.MeshStandardMaterial({color:0xb8c4d0,roughness:.7,side:THREE.DoubleSide})}})}
+    else{const {PLYLoader}=await import('three/addons/loaders/PLYLoader.js');const g=new PLYLoader().parse(buf);
+      if(g.index&&g.index.count){g.computeVertexNormals();obj=new THREE.Mesh(g,g.hasAttribute('color')?meshMat():new THREE.MeshStandardMaterial({color:0xb8c4d0,side:THREE.DoubleSide}))}else cloud=g}
+    if(cloud){ /* nuvola PLY: la carico come una scansione, così si può creare la mesh */
+      const a=cloud.attributes.position.array,c=cloud.attributes.color?cloud.attributes.color.array:null;resetData();
+      const m=Math.min(a.length/3,MAX);for(let i=0;i<m;i++){pos.set(a.subarray(i*3,i*3+3),i*3);if(c)col.set(c.subarray(i*3,i*3+3),i*3);else col.fill(0.7,i*3,i*3+3);hits[i]=999}
+      n=m;metric=true;lastAI=null;fromFile=true;dropModel();showViewer();
+      busy(false);return toast(`Aperta nuvola di ${m.toLocaleString('it-IT')} punti: tocca Mesh per creare la superficie`,5000)}
+    let tri=0;obj.traverse(o=>{if(o.isMesh){const g=o.geometry;tri+=g.index?g.index.count/3:g.attributes.position.count/3;
+      if(o.material&&!g.hasAttribute('normal'))g.computeVertexNormals()}});
+    if(!tri)throw new Error('il file non contiene superfici');
+    if(vCloud){scene.remove(vCloud);vCloud.geometry.dispose();vCloud=null}if(grid){scene.remove(grid);grid=null}
+    dropModel();model=obj;model.userData.name=f.name.replace(/\.[^.]+$/,'');scene.add(model);fromFile=true;metric=true;lastAI=null;
+    $('home').hidden=true;$('bar').hidden=false;$('info').hidden=false;clearMeasure();
+    const bs=new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());fitView(bs);
+    fileInfo();meshUI();busy(false);
+    toast('Le misure sono quelle salvate nel file. Se non tornano, imposta la dimensione reale in Regola.',5000);
+  }catch(err){console.error(err);busy(false);toast('Impossibile aprire il file: '+(err.message||err),6000)}
+};
+
+/* ---------- export ---------- */
+/* unisce tutte le mesh visibili in un'unica geometria in coordinate mondo, colori lineari */
+function flatMesh(obj){
+  obj.updateMatrixWorld(true);const P=[],C=[],I=[];let off=0,hasCol=false;const c=new THREE.Color(),v=new THREE.Vector3();
+  obj.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,pa=g.attributes.position,ca=g.attributes.color,mat=Array.isArray(o.material)?o.material[0]:o.material;
+    if(ca)hasCol=true;
+    for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(o.matrixWorld);P.push(v.x,v.y,v.z);
+      if(ca){c.setRGB(ca.getX(i),ca.getY(i),ca.getZ(i))}else if(mat&&mat.color)c.copy(mat.color);else c.setRGB(.7,.7,.7);C.push(c.r,c.g,c.b)}
+    if(g.index)for(let i=0;i<g.index.count;i++)I.push(g.index.getX(i)+off);else for(let i=0;i<pa.count;i++)I.push(i+off);
+    /* specchiature (scala negativa) invertono le facce */
+    if(o.matrixWorld.determinant()<0)for(let t=I.length-(g.index?g.index.count:pa.count);t<I.length;t+=3){const x=I[t+1];I[t+1]=I[t+2];I[t+2]=x}
+    off+=pa.count});
+  return{pos:new Float32Array(P),col:new Float32Array(C),idx:new Uint32Array(I),hasCol}}
+function stamp(){const d=new Date();return`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`}
+function save(data,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:type||'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+$('bExp').onclick=()=>{
+  const pts=vCloud?vCloud.geometry.attributes.position.count:0;
+  $('expInfo').textContent=model?(model.userData.gen?'Esporto la mesh creata.':'Esporto il modello aperto.'):'Per STL, OBJ e GLB creo prima la mesh dalla nuvola ('+pts.toLocaleString('it-IT')+' punti).';
+  $('exp').querySelector('[data-f=ply]').textContent=model?'PLY · mesh con colori':'PLY · nuvola di punti';
+  $('exp').hidden=false;$('sheet').hidden=true};
+$('expClose').onclick=()=>$('exp').hidden=true;
+for(const b of $('exp').querySelectorAll('[data-f]'))b.onclick=()=>doExport(b.dataset.f);
+async function doExport(fmt){
+  $('exp').hidden=true;
+  const base=(model&&model.userData.name)||'scansione_'+stamp(),scale=metric?'metri':'scala stimata';
+  try{
+    if(fmt==='ply'&&!model){const g=vCloud.geometry;save(writePLY(g.attributes.position.array,g.attributes.color.array,null,scale),base+'.ply');return toast(`Esportati ${g.attributes.position.count.toLocaleString('it-IT')} punti`)}
+    if(!model&&!(await makeMesh()))return;
+    busy(true,'Preparo il file…',70);await tick();
+    const m=flatMesh(model),nt=(m.idx.length/3).toLocaleString('it-IT');
+    if(fmt==='stl')save(writeSTL(m.pos,m.idx,1000),base+'.stl','model/stl');
+    else if(fmt==='obj')save(writeOBJ(m.pos,m.hasCol?m.col:null,m.idx,1000),base+'.obj','text/plain');
+    else if(fmt==='ply')save(writePLY(m.pos,m.col,m.idx,scale),base+'.ply');
+    else{const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
+      const out=model.userData.gen?new THREE.Mesh(model.geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85})):model;
+      save(await new GLTFExporter().parseAsync(out,{binary:true}),base+'.glb','model/gltf-binary')}
+    busy(false);toast(`Esportato ${fmt.toUpperCase()} · ${nt} triangoli`+(fmt==='stl'||fmt==='obj'?' · in millimetri':''));
+  }catch(e){console.error(e);busy(false);toast('Esportazione non riuscita: '+(e.message||e),6000)}
+}
+
 $('bSet').onclick=()=>$('sheet').hidden=!$('sheet').hidden;$('sClose').onclick=()=>$('sheet').hidden=true;
 
 /* ---------- misura ---------- */
@@ -238,27 +398,158 @@ function setMeasure(on){measureOn=on;$('bMeas').classList.toggle('on',on);clearM
 $('bMeas').onclick=()=>setMeasure(!measureOn);
 renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 renderer.domElement.addEventListener('pointerup',e=>{
-  if(!measureOn||!vCloud||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
+  const tgt=model&&model.visible?model:vCloud;
+  if(!measureOn||!tgt||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
   ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);
   ray.params.Points.threshold=viewSize*0.006;
-  const h=ray.intersectObject(vCloud)[0];if(!h)return toast('Nessun punto qui, riprova');
+  const h=ray.intersectObject(tgt,true)[0];if(!h)return toast('Nessun punto qui, riprova');
   if(mpts.length>=2)clearMeasure();
-  const a=vCloud.geometry.attributes.position,p=new THREE.Vector3(a.getX(h.index),a.getY(h.index),a.getZ(h.index));mpts.push(p);
+  let p;if(h.object.isPoints){const a=h.object.geometry.attributes.position;p=new THREE.Vector3(a.getX(h.index),a.getY(h.index),a.getZ(h.index))}else p=h.point.clone();mpts.push(p);
   const s=new THREE.Mesh(new THREE.SphereGeometry(viewSize*0.008,12,8),new THREE.MeshBasicMaterial({color:0xff2e7e,depthTest:false}));s.position.copy(p);s.renderOrder=9;mGroup.add(s);
   if(mpts.length===2){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(mpts),new THREE.LineBasicMaterial({color:0xff2e7e,depthTest:false}));l.renderOrder=9;mGroup.add(l);
     const d=mpts[0].distanceTo(mpts[1]);$('meas').textContent=metric?(d*100).toFixed(1)+' cm':'≈ '+(d*100).toFixed(1)+' cm (stima)';$('meas').hidden=false}
 });
 
-/* ---------- export PLY ---------- */
-$('bExp').onclick=()=>{
-  if(!vCloud)return;const g=vCloud.geometry,p=g.attributes.position.array,c=g.attributes.color.array,m=p.length/3;
-  const hd=new TextEncoder().encode(`ply\nformat binary_little_endian 1.0\ncomment Scanner 3D ${metric?'metri':'scala stimata'}\nelement vertex ${m}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n`);
-  const buf=new ArrayBuffer(hd.length+m*15),dv=new DataView(buf);new Uint8Array(buf).set(hd);let o=hd.length;
-  for(let i=0;i<m;i++){for(let k=0;k<3;k++){dv.setFloat32(o,p[i*3+k],true);o+=4}for(let k=0;k<3;k++)dv.setUint8(o++,Math.round(Math.pow(Math.min(1,Math.max(0,c[i*3+k])),1/2.2)*255))}
-  const d=new Date(),ts=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'}));a.download=`scansione_${ts}.ply`;document.body.appendChild(a);a.click();a.remove();
-  toast(`Esportati ${m.toLocaleString('it-IT')} punti`);
-};
+/* MESH-BEGIN */
+/* ---------- generazione mesh (funzioni pure, senza Three.js) ---------- */
+/* nuvola di punti -> superficie chiusa: densità su griglia, sfocatura, riempimento interno, "surface nets" */
+function meshFromCloud(P,C,opt){
+  const N=P.length/3;if(N<20)throw new Error('Troppi pochi punti per creare una mesh');
+  let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9;
+  for(let i=0;i<N;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y;if(z<mnz)mnz=z;if(z>mxz)mxz=z}
+  const span=Math.max(mxx-mnx,mxy-mny,mxz-mnz,1e-6);
+  /* cella adattiva: abbastanza grande da avere in media opt.ppc punti per cella occupata (niente buchi), mai sotto span/opt.res */
+  let h=span/opt.res;
+  for(let it=0;it<30;it++){const s=new Set();for(let i=0;i<N;i++)s.add(Math.round(P[i*3]/h)*1e12+Math.round(P[i*3+1]/h)*1e6+Math.round(P[i*3+2]/h));
+    if(N/s.size>=opt.ppc)break;h*=1.15}
+  const pad=2+opt.blur;
+  const nx=Math.ceil((mxx-mnx)/h)+1+pad*2,ny=Math.ceil((mxy-mny)/h)+1+pad*2,nz=Math.ceil((mxz-mnz)/h)+1+pad*2;
+  if(nx*ny*nz>24e6)throw new Error('Dettaglio troppo alto per la memoria: abbassalo');
+  const ox=mnx-pad*h,oy=mny-pad*h,oz=mnz-pad*h,S=nx*ny,T=nx*ny*nz;
+  const F=new Float32Array(T),col=new Map();
+  for(let i=0;i<N;i++){
+    const ix=Math.round((P[i*3]-ox)/h),iy=Math.round((P[i*3+1]-oy)/h),iz=Math.round((P[i*3+2]-oz)/h),k=ix+nx*iy+S*iz;
+    F[k]+=1;let c=col.get(k);if(!c){c=[0,0,0,0];col.set(k,c)}c[0]+=C[i*3];c[1]+=C[i*3+1];c[2]+=C[i*3+2];c[3]++}
+  const occ=[...col.keys()];
+  /* sfocatura separabile [1,2,1]/4 sui tre assi */
+  const tmp=new Float32Array(T);
+  for(let p=0;p<opt.blur;p++)for(const [st,lim,ax] of [[1,nx,0],[nx,ny,1],[S,nz,2]]){
+    tmp.set(F);
+    for(let k=0;k<T;k++){const c=ax===0?k%nx:ax===1?((k/nx)|0)%ny:(k/S)|0;
+      const a=c>0?tmp[k-st]:0,b=c<lim-1?tmp[k+st]:0;F[k]=(a+2*tmp[k]+b)*0.25}}
+  /* soglia: frazione della densità tipica dove ci sono punti */
+  const sv=occ.map(k=>F[k]).sort((a,b)=>a-b),iso=sv[Math.floor(sv.length*0.5)]*opt.iso;
+  /* riempimento: tutto ciò che è sotto soglia e non raggiungibile dal bordo è interno */
+  const out=new Uint8Array(T),q=new Int32Array(T);let qh=0,qt=0;
+  const push=k=>{if(!out[k]&&F[k]<iso){out[k]=1;q[qt++]=k}};
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)if(x===0||y===0||z===0||x===nx-1||y===ny-1||z===nz-1)push(x+nx*y+S*z);
+  while(qh<qt){const k=q[qh++],x=k%nx,y=((k/nx)|0)%ny,z=(k/S)|0;
+    if(x>0)push(k-1);if(x<nx-1)push(k+1);if(y>0)push(k-nx);if(y<ny-1)push(k+nx);if(z>0)push(k-S);if(z<nz-1)push(k+S)}
+  for(let k=0;k<T;k++)if(!out[k]&&F[k]<iso)F[k]=iso*2;
+  /* surface nets */
+  const vid=new Int32Array(T).fill(-1),V=[];
+  const E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]],O=[0,1,nx,nx+1,S,S+1,S+nx,S+nx+1],g=new Float32Array(8);
+  for(let z=0;z<nz-1;z++)for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
+    const k=x+nx*y+S*z;let m=0;for(let i=0;i<8;i++){g[i]=F[k+O[i]];if(g[i]>iso)m|=1<<i}
+    if(m===0||m===255)continue;let sx=0,sy=0,sz=0,c=0;
+    for(const [a,b] of E){if(((m>>a)&1)===((m>>b)&1))continue;const t=(iso-g[a])/(g[b]-g[a]);
+      sx+=(a&1)+((b&1)-(a&1))*t;sy+=((a>>1)&1)+(((b>>1)&1)-((a>>1)&1))*t;sz+=((a>>2)&1)+(((b>>2)&1)-((a>>2)&1))*t;c++}
+    vid[k]=V.length/3;V.push(ox+(x+sx/c)*h,oy+(y+sy/c)*h,oz+(z+sz/c)*h)}
+  const I=[];
+  /* per ogni spigolo della griglia con cambio di segno: un quadrilatero tra le 4 celle che lo condividono */
+  const ST=[1,nx,S],D=[nx,ny,nz];
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+    const k=x+nx*y+S*z,co=[x,y,z];
+    for(let a=0;a<3;a++){const b=(a+1)%3,c=(a+2)%3;
+      if(co[a]>=D[a]-1||co[b]<1||co[c]<1)continue;
+      const in0=F[k]>iso,in1=F[k+ST[a]]>iso;if(in0===in1)continue;
+      const q0=vid[k],q1=vid[k-ST[b]],q2=vid[k-ST[b]-ST[c]],q3=vid[k-ST[c]];
+      if(q0<0||q1<0||q2<0||q3<0)continue;
+      if(in0)I.push(q0,q1,q2,q0,q2,q3);else I.push(q0,q3,q2,q0,q2,q1)}}
+  let pos=new Float32Array(V),idx=new Uint32Array(I);
+  ({pos,idx}=keepBig(pos,idx,opt.minPart??0.02));
+  if(opt.smooth)smoothMesh(pos,idx,opt.smooth);
+  /* colore di ogni vertice dai punti vicini */
+  const vc=new Float32Array(pos.length);
+  for(let v=0;v<pos.length/3;v++){
+    const cx=Math.round((pos[v*3]-ox)/h),cy=Math.round((pos[v*3+1]-oy)/h),cz=Math.round((pos[v*3+2]-oz)/h);let r=0,gg=0,bb=0,w=0;
+    for(let R=1;R<=3&&!w;R++)for(let dz=-R;dz<=R;dz++)for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
+      const c=col.get((cx+dx)+nx*(cy+dy)+S*(cz+dz));if(c){r+=c[0];gg+=c[1];bb+=c[2];w+=c[3]}}
+    if(w){vc[v*3]=r/w;vc[v*3+1]=gg/w;vc[v*3+2]=bb/w}else vc[v*3]=vc[v*3+1]=vc[v*3+2]=0.5}
+  return{pos,col:vc,idx}
+}
+/* tiene solo i pezzi connessi più grandi (via i frammenti volanti) */
+function keepBig(pos,idx,frac){
+  const nv=pos.length/3,par=new Int32Array(nv);for(let i=0;i<nv;i++)par[i]=i;
+  const f=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};
+  for(let t=0;t<idx.length;t+=3){const a=f(idx[t]),b=f(idx[t+1]),c=f(idx[t+2]);par[b]=a;par[f(c)]=a}
+  const cnt=new Map();for(let t=0;t<idx.length;t+=3){const r=f(idx[t]);cnt.set(r,(cnt.get(r)||0)+1)}
+  let big=0;for(const v of cnt.values())big=Math.max(big,v);
+  const keepT=[];for(let t=0;t<idx.length;t+=3)if(cnt.get(f(idx[t]))>=big*frac)keepT.push(t);
+  const map=new Int32Array(nv).fill(-1),np=[],ni=new Uint32Array(keepT.length*3);let m=0,j=0;
+  for(const t of keepT)for(let e=0;e<3;e++){const v=idx[t+e];if(map[v]<0){map[v]=m++;np.push(pos[v*3],pos[v*3+1],pos[v*3+2])}ni[j++]=map[v]}
+  return{pos:new Float32Array(np),idx:ni}
+}
+/* levigatura di Taubin (non restringe la forma) */
+function smoothMesh(pos,idx,it){
+  const nv=pos.length/3,nb=Array.from({length:nv},()=>new Set());
+  for(let t=0;t<idx.length;t+=3)for(let e=0;e<3;e++){const a=idx[t+e],b=idx[t+(e+1)%3];nb[a].add(b);nb[b].add(a)}
+  const L=nb.map(s=>[...s]),tmp=new Float32Array(pos.length);
+  for(let i=0;i<it*2;i++){const lam=i%2?-0.53:0.5;tmp.set(pos);
+    for(let v=0;v<nv;v++){const n=L[v];if(!n.length)continue;let x=0,y=0,z=0;for(const u of n){x+=tmp[u*3];y+=tmp[u*3+1];z+=tmp[u*3+2]}
+      const k=1/n.length;pos[v*3]+=lam*(x*k-tmp[v*3]);pos[v*3+1]+=lam*(y*k-tmp[v*3+1]);pos[v*3+2]+=lam*(z*k-tmp[v*3+2])}}
+}
+/* foto AI -> bassorilievo solido: superficie frontale dalla mappa di profondità + fondo piatto + pareti */
+function meshFromDepth(g,opt){
+  const {W,H,st,X,Y,Z,R,G,B}=g,gw=Math.floor((W-1)/st)+1,gh=Math.floor((H-1)/st)+1,id=new Int32Array(gw*gh).fill(-1),P=[],C=[];
+  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const k=j*gw+i;if(Z[k]===0)continue;id[k]=P.length/3;P.push(X[k],Y[k],Z[k]);C.push(R[k],G[k],B[k])}
+  const nf=P.length/3;if(nf<20)throw new Error('Troppi pochi punti per creare una mesh');
+  const I=[],jump=opt.jump||0.08;
+  const ok=(a,b,c)=>{const za=P[a*3+2],zb=P[b*3+2],zc=P[c*3+2];return(Math.max(za,zb,zc)-Math.min(za,zb,zc))/-Math.max(za,zb,zc)<jump};
+  for(let j=0;j<gh-1;j++)for(let i=0;i<gw-1;i++){const a=id[j*gw+i],b=id[j*gw+i+1],c=id[(j+1)*gw+i],d=id[(j+1)*gw+i+1];
+    if(a>=0&&b>=0&&c>=0&&ok(a,c,b))I.push(a,c,b);if(b>=0&&c>=0&&d>=0&&ok(b,c,d))I.push(b,c,d)}
+  let {pos,idx}=keepBig(new Float32Array(P),new Uint32Array(I),0.05);
+  /* ricolora: keepBig ha rinumerato i vertici, ricostruisco i colori per posizione */
+  const cmap=new Map();for(let v=0;v<nf;v++)cmap.set(P[v*3]+','+P[v*3+1]+','+P[v*3+2],v);
+  const n=pos.length/3,col=new Float32Array(n*2*3);
+  for(let v=0;v<n;v++){const o=cmap.get(pos[v*3]+','+pos[v*3+1]+','+pos[v*3+2])??0;col[v*3]=C[o*3];col[v*3+1]=C[o*3+1];col[v*3+2]=C[o*3+2]}
+  if(!opt.solid)return{pos,col:col.subarray(0,n*3),idx};
+  let zmin=1e9,zmax=-1e9;for(let v=0;v<n;v++){zmin=Math.min(zmin,pos[v*3+2]);zmax=Math.max(zmax,pos[v*3+2])}
+  const zb=zmin-Math.max((zmax-zmin)*0.15,1e-3),p2=new Float32Array(n*6);p2.set(pos);
+  for(let v=0;v<n;v++){p2[(n+v)*3]=pos[v*3];p2[(n+v)*3+1]=pos[v*3+1];p2[(n+v)*3+2]=zb;col[(n+v)*3]=col[v*3];col[(n+v)*3+1]=col[v*3+1];col[(n+v)*3+2]=col[v*3+2]}
+  const T=[...idx];for(let t=0;t<idx.length;t+=3)T.push(idx[t]+n,idx[t+2]+n,idx[t+1]+n);
+  const ec=new Map();for(let t=0;t<idx.length;t+=3)for(let e=0;e<3;e++){const u=idx[t+e],v=idx[t+(e+1)%3],k=u<v?u*4294967296+v:v*4294967296+u;ec.set(k,(ec.get(k)||0)+1)}
+  for(let t=0;t<idx.length;t+=3)for(let e=0;e<3;e++){const u=idx[t+e],v=idx[t+(e+1)%3],k=u<v?u*4294967296+v:v*4294967296+u;
+    if(ec.get(k)===1)T.push(v,u,u+n,v,u+n,v+n)}
+  return{pos:p2,col,idx:new Uint32Array(T)}
+}
+/* volume con segno: positivo se le facce guardano verso l'esterno */
+function signedVolume(pos,idx){let s=0;for(let t=0;t<idx.length;t+=3){const a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3;
+  s+=pos[a]*(pos[b+1]*pos[c+2]-pos[b+2]*pos[c+1])-pos[a+1]*(pos[b]*pos[c+2]-pos[b+2]*pos[c])+pos[a+2]*(pos[b]*pos[c+1]-pos[b+1]*pos[c])}return s/6}
+/* ---------- scrittura file ---------- */
+const srgb8=v=>Math.round(Math.pow(Math.min(1,Math.max(0,v)),1/2.2)*255);
+function writeSTL(pos,idx,scale){
+  const nt=idx.length/3,buf=new ArrayBuffer(84+nt*50),dv=new DataView(buf),hd='Scanner 3D - unita: mm';
+  for(let i=0;i<hd.length;i++)dv.setUint8(i,hd.charCodeAt(i));dv.setUint32(80,nt,true);let o=84;
+  for(let t=0;t<nt;t++){const a=idx[t*3]*3,b=idx[t*3+1]*3,c=idx[t*3+2]*3;
+    const ux=pos[b]-pos[a],uy=pos[b+1]-pos[a+1],uz=pos[b+2]-pos[a+2],vx=pos[c]-pos[a],vy=pos[c+1]-pos[a+1],vz=pos[c+2]-pos[a+2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
+    dv.setFloat32(o,nx/l,true);dv.setFloat32(o+4,ny/l,true);dv.setFloat32(o+8,nz/l,true);o+=12;
+    for(const p of [a,b,c])for(let k=0;k<3;k++){dv.setFloat32(o,pos[p+k]*scale,true);o+=4}o+=2}
+  return buf}
+function writeOBJ(pos,col,idx,scale){
+  const L=['# Scanner 3D - unita: mm','o scansione'];
+  for(let v=0;v<pos.length/3;v++)L.push(`v ${(pos[v*3]*scale).toFixed(4)} ${(pos[v*3+1]*scale).toFixed(4)} ${(pos[v*3+2]*scale).toFixed(4)}`+(col?` ${(srgb8(col[v*3])/255).toFixed(3)} ${(srgb8(col[v*3+1])/255).toFixed(3)} ${(srgb8(col[v*3+2])/255).toFixed(3)}`:''));
+  for(let t=0;t<idx.length;t+=3)L.push(`f ${idx[t]+1} ${idx[t+1]+1} ${idx[t+2]+1}`);
+  return L.join('\n')+'\n'}
+function writePLY(pos,col,idx,note){
+  const nv=pos.length/3,nt=idx?idx.length/3:0;
+  const hd=new TextEncoder().encode(`ply\nformat binary_little_endian 1.0\ncomment Scanner 3D ${note}\nelement vertex ${nv}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\n`+(nt?`element face ${nt}\nproperty list uchar int vertex_indices\n`:'')+'end_header\n');
+  const buf=new ArrayBuffer(hd.length+nv*15+nt*13),dv=new DataView(buf);new Uint8Array(buf).set(hd);let o=hd.length;
+  for(let i=0;i<nv;i++){for(let k=0;k<3;k++){dv.setFloat32(o,pos[i*3+k],true);o+=4}for(let k=0;k<3;k++)dv.setUint8(o++,col?srgb8(col[i*3+k]):200)}
+  for(let t=0;t<nt;t++){dv.setUint8(o++,3);for(let k=0;k<3;k++){dv.setInt32(o,idx[t*3+k],true);o+=4}}
+  return buf}
+/* MESH-END */
 
 /* ---------- modalità AI ---------- */
 let pipe=null,lastAI=null;
