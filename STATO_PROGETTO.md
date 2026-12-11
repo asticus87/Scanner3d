@@ -20,6 +20,7 @@
 | `STATO_PROGETTO.md` | Questo documento |
 | `docs/FATTIBILITA.md` | Studio di fattibilità: S22 Ultra, confronto tecniche, rig con ESP32, pipeline foto → GLB animato, roadmap |
 | `tools/controlla_foto.py` | Controllo qualità delle foto prima della ricostruzione (mosse, bruciate, obiettivo ≠ 1x, buchi nel giro) |
+| `tools/disco_rotante.py` | Crea il piatto rotante di carta da stampare (A4, tacche da 15°, marker ArUco per la scala) |
 | `tools/nuvola_a_mesh.py` | Da nuvola PLY a mesh pulita in scala: GLB per il web, STL chiuso per la stampa |
 
 Indirizzi una volta pubblicato:
@@ -76,7 +77,8 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Esporta PLY**, impos
 - **Strada scelta** (dettagli in `docs/FATTIBILITA.md`): fotogrammetria su piatto rotante con il grandangolo 1x in modalità Pro, da 35-45 cm (il diaframma fisso f/1,8 dà poca profondità di campo), ricostruzione sul PC (Meshroom / COLMAP), riduzione e bake in Blender, animazioni con l'Animatore. Il laser a linea arriva dopo, per la stampa.
 - **Prossimo passo (0 €):** 72 foto Pro di una statuina girata a mano → `tools/controlla_foto.py` → prima ricostruzione.
 - **PC:** HP 250 G10 (i5-1335U, grafica Intel integrata, niente NVIDIA) → ricostruzione con COLMAP su CPU + OpenMVS (~1,5-2,5 h per modello) oppure Google Colab gratuito.
-- **Da chiedere a Genny:** stampante, budget accessori.
+- **Vincolo:** tutto **gratis** (deciso da Genny l'11/12/2026). Banco a costo zero: disco di carta (`tools/disco_rotante.py`), scatto con S-Pen, luce da finestra.
+- **Da chiedere a Genny:** se ha una stampante 3D (non serve adesso).
 
 ## Lavori in corso 🔧
 | Lavoro | Stato |
@@ -101,6 +103,7 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Esporta PLY**, impos
 4. Se compare 404: controlla il nome del file e che in **Settings → Pages** il ramo sia `main`.
 
 ## Registro delle modifiche
+- **11/12/2026** – Percorso a costo zero: aggiunto `tools/disco_rotante.py`; la distinta dei materiali a pagamento diventa opzionale.
 - **11/12/2026** – Aggiunti `docs/FATTIBILITA.md` e gli script `tools/controlla_foto.py` e `tools/nuvola_a_mesh.py` (provati su dati sintetici; GLB validato con gltf-transform).
 - **11/12/2026** – Aggiunti `animatore/` (Animatore 3D) e `modelli/Spinosauro_3D.glb` recuperati dalla chat; creato questo documento.
 - **10/12/2026** – Prime versioni dello Scanner: AR, AI da foto, poi scansione guidata; correzioni su scatti, scie, nomi file.

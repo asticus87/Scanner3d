@@ -8,7 +8,7 @@
 ## 0. In sintesi
 
 - **Obiettivo attuale:** modelli GLB con texture, **sotto 5 MB**, con **clip di animazione con nome**, da far partire con le parole chiave del testo di *La Scienza dello Spazio* (Three.js).
-- **Soluzione consigliata (A):** fotogrammetria su **piatto rotante** con il grandangolo 1x in modalità Pro, ricostruzione sul PC con **Meshroom 2025.1** (pipeline "turntable") o **COLMAP 4.0 + OpenMVS**, riduzione e "bake" in Blender, scheletro e animazioni con l'Animatore 3D. Costo da **0 €** (prova di oggi) a circa **90 €** (banco con luci e polarizzatori).
+- **Soluzione consigliata (A):** fotogrammetria su **piatto rotante** con il grandangolo 1x in modalità Pro, ricostruzione sul PC con **Meshroom 2025.1** (pipeline "turntable") o **COLMAP 4.0 + OpenMVS**, riduzione e "bake" in Blender, scheletro e animazioni con l'Animatore 3D. **Vincolo: tutto gratis.** Il percorso principale costa **0 €** (§3.0): software gratuito, piatto di carta stampato, luce naturale, scatto con la S-Pen. Le parti a pagamento (§3.3) restano solo come opzione futura, se un giorno deciderai di avere un budget.
 - **Soluzione futura (B):** laser a linea + piatto motorizzato per la **geometria precisa** da stampare (±0,3 mm), con la texture presa dalle foto della soluzione A.
 - **Scartate per i dinosauri:** ARCore/WebXR (errore di millimetri, già visto nel progetto), luce strutturata (troppo difficile per il guadagno).
 - **PC di Genny: HP 250 G10** (Intel Core i5-1335U, grafica integrata Intel Iris Xe, 16 GB nella configurazione recensita **[V]** ([Notebookcheck](https://www.notebookcheck.net/HP-250-G10.786037.0.html))). **Non ha una scheda video NVIDIA o AMD**, quindi Meshroom (parte densa), la parte densa di COLMAP e RealityScan **non sono utilizzabili**. La strada per questo PC è in §4.A bis: **COLMAP su CPU + OpenMVS**, circa 1,5-2,5 ore per modello **[S]**, oppure Google Colab gratuito con GPU (~30-45 min **[S]**).
@@ -87,9 +87,27 @@ Valori per un oggetto da **10-25 cm** come una statuina di dinosauro. Tutti **[S
 
 ---
 
-## 3. Il rig stampabile (piatto rotante con ESP32)
+## 3. Il rig: gratis adesso, automatico solo se un giorno ci sarà un budget
 
-### 3.1 Schema
+### 3.0 Il banco a costo zero (quello da usare)
+
+Tutto quello che serve è già in casa o si stampa su carta.
+
+| Serve | Versione gratuita | Perché funziona |
+|---|---|---|
+| Piatto rotante | **Foglio A4 da `tools/disco_rotante.py`** (24 tacche da 15°, motivo casuale, 4 marker ArUco a 120,0 mm, barra di controllo da 100 mm) incollato su un cartone, sopra un piatto da cucina rovesciato o un vassoio girevole, se c'è | Il software ricalcola comunque la posizione esatta di ogni foto: le tacche servono solo a non saltare posizioni. I marker danno la **scala**. |
+| Motore | **La tua mano**: una tacca tra una foto e l'altra | 72 foto in circa 10-15 minuti invece di 5 **[S]**. Nessuna differenza di qualità. |
+| Scatto senza toccare il telefono | **Pulsante della S-Pen** (telecomando Bluetooth già incluso), oppure i **comandi vocali** della fotocamera Samsung, oppure il timer da 2 s | Il telefono non si muove, quindi niente foto mosse. |
+| Treppiede | Pila di libri o scatola, con il telefono appoggiato e fermato con un elastico | Per 3 altezze basta aggiungere o togliere un libro. |
+| Luce diffusa | **Finestra con cielo coperto**, oppure luce indiretta. Lato in ombra schiarito con un foglio bianco o la stagnola come pannello riflettente. Mai sole diretto né flash. | Luce morbida = niente ombre nette che "si muovono" sulla texture. |
+| Sfondo uniforme | Parete bianca o grigia, oppure un lenzuolo stirato, dietro e sotto il disco | Lo sfondo fermo non deve avere dettagli (§3.2). |
+| Riflessi lucidi | Prima scelta: scegliere statuine **opache**. Poi c'è un polarizzatore **recuperato gratis** da un vecchio schermo LCD rotto (calcolatrice, monitor, cornice digitale): un pezzetto davanti all'obiettivo, ruotato fino a far sparire i riflessi | La maggior parte delle statuine dipinte è già opaca. |
+| Calcolo | HP 250 G10 con COLMAP + OpenMVS (§4.A bis) oppure Google Colab gratuito | 0 €. Nessun abbonamento. |
+| Ritocco e animazione | Blender, Animatore 3D, `gltf-transform` | Tutti gratuiti e open source. |
+
+**Costo totale: 0 €** (solo un foglio A4 e un po' d'inchiostro).
+
+### 3.1 Schema (banco completo, opzionale)
 
 ```
           luce LED + diffusore + film polarizzatore (orizzontale)
@@ -116,7 +134,9 @@ Valori per un oggetto da **10-25 cm** come una statuina di dinosauro. Tutti **[S
 - **Motore:** per la fotogrammetria basta un **28BYJ-48** (4096 mezzi passi a giro), perché il software ricalcola comunque la posizione esatta di ogni foto. Per il laser (soluzione B) serve un **NEMA 17** con microstep 1/16 e cinghia GT2 da 1:4 (12.800 passi a giro, 0,028° a passo), perché lì l'angolo entra direttamente nel calcolo dei punti.
 - **Luce e polarizzatori incrociati:** due pannelli LED con CRI ≥ 95, diffusi, con film polarizzatore lineare. Davanti al telefono un filtro polarizzatore a clip, ruotato fino a spegnere i riflessi. Così spariscono i riflessi lucidi, che altrimenti finiscono "dipinti" nella texture e si muovono da foto a foto. Si perdono circa 2-3 stop di luce: ok su treppiede con tempi di 1/10-1/4 s.
 
-### 3.3 Distinta dei materiali (BOM), prezzi tutti [S]
+### 3.3 Distinta dei materiali (BOM) per il banco automatico, **opzionale**, prezzi tutti [S]
+
+> Con il vincolo "tutto gratis" **non serve comprare nulla di questa lista**. La lascio per completezza, per quando e se vorrai automatizzare o passare alla stampa.
 
 | # | Componente | Q.tà | Prezzo stimato | Fase |
 |---|---|---|---|---|
@@ -139,7 +159,7 @@ Valori per un oggetto da **10-25 cm** come una statuina di dinosauro. Tutti **[S
 
 Il laser **verde** è meglio del rosso perché il sensore ha il doppio di pixel verdi (filtro Bayer), quindi la linea si localizza meglio. **Sicurezza:** classe 2 (< 1 mW) o 3R (< 5 mW), mai guardare il fascio e mai puntarlo verso le persone.
 
-Il budget accessori non è ancora confermato: questi numeri servono per deciderlo.
+Questi numeri servono solo se in futuro deciderai di avere un budget. Oggi il budget è **0 €**.
 
 ---
 
@@ -207,7 +227,7 @@ Precisione attesa ±0,1-0,3 mm **[S]**, da dimostrare con un oggetto campione (�
 
 ### 4.C Gli script Python (in `tools/`)
 
-Due script funzionanti e commentati. Provati in questo ambiente con **dati sintetici** (non ancora con foto vere del tuo telefono).
+Tre script funzionanti e commentati. Provati in questo ambiente con **dati sintetici** (non ancora con foto vere del tuo telefono).
 
 **`tools/controlla_foto.py`** (OpenCV, il "cancello" prima di ogni ricostruzione)
 - Controlla per ogni foto: nitidezza (varianza del Laplaciano), pixel bruciati o chiusi, obiettivo dall'EXIF (deve essere 23 mm), ISO, tempo e bilanciamento costanti, punti ORB in comune con la foto buona precedente (per trovare i buchi nel giro).
@@ -220,10 +240,14 @@ Due script funzionanti e commentati. Provati in questo ambiente con **dati sinte
 - Il GLB è scritto dallo script stesso, perché quello di Open3D 0.20 **non passava il validatore glTF [V]**.
 - **Prova fatta [V]:** su una nuvola sintetica del coniglio di Stanford (190.800 punti con tavolo e rumore) ha prodotto in circa 4 s una mesh da 50.000 triangoli. Il lato lungo era 155,8 mm contro 155,7 mm reali, il GLB pesava 1,3 MB ed era valido. Con `--stampa` la mesh risultava chiusa (0 bordi aperti) e senza autointersezioni. Su una nuvola sintetica volutamente "sporca" (superfici interne) la riparazione è stata correttamente scartata con un avviso.
 
+**`tools/disco_rotante.py`** (OpenCV) crea il piatto rotante di carta da stampare su A4 al 100 %.
+- **Prova fatta [V]:** i 4 marker vengono riconosciuti da OpenCV, e la distanza misurata tra i centri è 120,06 mm contro 120,0 mm previsti.
+
 **Come provarli** (sul PC; dal telefono si fanno solo le foto):
 ```bash
 pip install opencv-python-headless numpy pillow open3d pymeshfix
 # 1) scarica lo ZIP dalla "Scansione guidata" dello Scanner3d oppure copia le foto Pro dal telefono
+python tools/disco_rotante.py            # stampa disco_rotante_A4.png al 100%
 python tools/controlla_foto.py foto_dino.zip --copia-buone buone/
 # 2) prova con un PLY della modalità AR (in metri)
 python tools/nuvola_a_mesh.py scansione.ply --togli-piano --lunghezza-mm 180
@@ -241,8 +265,8 @@ Si possono usare anche su Android con Termux + Python, ma Open3D non ha pacchett
 | **2. GLB leggero** | Blender: riduzione, UV, bake; poi `gltf-transform` | 0 € | 1 h | `validate` senza errori, **< 5 MB**, 15-30 mila triangoli, ≥ 30 fps nel visualizzatore su S22. |
 | **3. Animazioni** | Animatore 3D: scheletro + 5 clip (`idle`, `cammina`, `ruggisce`, `mangia`, `attacca`) | 0 € | 1 h | Le 5 clip con questi nomi esatti partono in un visualizzatore Three.js. |
 | **4. Nell'app** | GLTFLoader + modulo parole chiave in La Scienza dello Spazio (lavoro separato) | 0 € | — | Alla parola "ruggisce" la clip parte entro **300 ms**, provato sul telefono. |
-| **5. Banco luce** | Tenda luce, LED CRI ≥ 95, polarizzatori incrociati, piatto stampato a scatti di 15° (girato a mano) | ≈ 55-90 € | mezza giornata | Stessa statuina **senza riflessi** nella texture; errore di riproiezione < 0,7 px. |
-| **6. Banco automatico** | ESP32 + 28BYJ-48 + scatto BLE "Volume su" | ≈ 10-15 € | 1 giorno | 72 foto in **< 6 min** senza intervento, 0 foto mancanti (conteggio automatico). |
-| **7. Laser (futuro, stampa)** | NEMA 17 + laser verde + calibrazione + script di estrazione della linea | ≈ 45-65 € | 2-3 giorni | Un cubo stampato da 20,00 mm misurato **±0,3 mm** su 3 scansioni ripetute. |
+| **5. Banco gratuito** | Disco di carta di `tools/disco_rotante.py`, scatto con S-Pen, luce da finestra con riflettore di carta, polarizzatore recuperato da un LCD se la statuina è lucida (§3.0) | **0 €** | mezza giornata | Stessa statuina **senza riflessi** nella texture; errore di riproiezione < 0,7 px. |
+| *6. Banco automatico (opzionale, a pagamento)* | ESP32 + 28BYJ-48 + scatto BLE "Volume su" | ≈ 10-15 € (solo se un giorno ci sarà un budget) | 1 giorno | 72 foto in **< 6 min** senza intervento, 0 foto mancanti (conteggio automatico). |
+| *7. Laser (opzionale, futuro, stampa)* | NEMA 17 + laser verde + calibrazione + script di estrazione della linea | ≈ 45-65 € (solo se un giorno ci sarà un budget) | 2-3 giorni | Un cubo stampato da 20,00 mm misurato **±0,3 mm** su 3 scansioni ripetute. |
 
-**Domande aperte (le chiedo quando servono):** budget accessori (passi 5-7), stampante (passo 5, stampa del piatto). PC: HP 250 G10, senza GPU dedicata (risolto, vedi §4.A bis).
+**Vincolo deciso:** tutto gratis (passi 0-5 a 0 €). **Domanda aperta:** se hai una stampante 3D (non serve per i passi 0-5). PC: HP 250 G10, senza GPU dedicata (risolto, vedi §4.A bis).
