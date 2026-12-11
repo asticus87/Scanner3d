@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Scanner 3D",
+  "short_name": "Scanner 3D",
+  "description": "Modelli 3D dalla fotocamera del telefono: scansione guidata a foto, scansione AR in scala reale, foto singola con AI, export STL/OBJ/GLB.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": "./?origine=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "categories": ["utilities", "photo", "education"],
+  "icons": [
+    { "src": "pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "pwa/screenshot-1.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Schermata iniziale con le tre modalità di scansione" }
+  ]
+}

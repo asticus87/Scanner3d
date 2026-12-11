@@ -1,0 +1,6 @@
+# Chiavi di firma Android e pacchetti: MAI su GitHub (repository pubblico). Vedi docs/GUIDA_PLAY_STORE.md §5
+*.keystore
+*.jks
+signing-key-info.txt
+*.aab
+*.apk
