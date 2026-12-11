@@ -6,7 +6,7 @@
 ## In breve
 
 - **Cos'è:** una web app in italiano per telefono (pensata per Samsung S22 Ultra + Chrome) che trasforma foto e fotocamera in modelli 3D.
-- **Dove gira:** https://asticus87.github.io/Scanner3d/ (GitHub Pages, ramo `main`, cartella `/ (root)`).
+- **Dove gira:** https://asticus87.github.io/Scanner3d/ (GitHub Pages, ramo `main`, pubblicato da GitHub Actions dopo il controllo automatico di `index.html`).
 - **Com'è fatta:** un solo file `index.html` con Three.js 0.160 caricato da CDN (jsdelivr). Nessun server, nessuna installazione.
 - **Da dove nasce:** la chat Claude "Lidar con la fotocamera" (10–11/12/2026).
 
@@ -18,6 +18,8 @@
 | `animatore/index.html` + `animatore/esempio.json` | **Animatore 3D**: app per mettere uno scheletro a un modello e animarlo (recuperata dalla chat) |
 | `modelli/Spinosauro_3D.glb` | Modello di esempio dello spinosauro, ricostruito dalle 23 foto (si carica nell'Animatore) |
 | `STATO_PROGETTO.md` | Questo documento |
+| `README.md` | Come aggiornare il sito senza errori |
+| `.github/` | Controllo automatico di `index.html` e pubblicazione su Pages (si blocca se il file è rotto) |
 | `docs/FATTIBILITA.md` | Studio di fattibilità: S22 Ultra, confronto tecniche, rig con ESP32, pipeline foto → GLB animato, roadmap |
 | `tools/controlla_foto.py` | Controllo qualità delle foto prima della ricostruzione (mosse, bruciate, obiettivo ≠ 1x, buchi nel giro) |
 | `tools/disco_rotante.py` | Crea il disco di carta per il piatto girevole IKEA SNUDDA (Ø 380 mm in 4 fogli A4, tacche da 15°, marker ArUco per la scala) |
@@ -48,7 +50,7 @@ Indirizzi una volta pubblicato:
 - La scala è relativa: forma credibile, misure no.
 
 ### Strumenti comuni
-Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Esporta PLY**, impostazioni ricordate nel telefono (`localStorage`, chiave `scan3d`).
+Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Mesh** (superficie chiusa dalla nuvola o bassorilievo dalla foto AI), **Esporta** STL (mm) / OBJ / GLB / PLY, **Apri file** (GLB, glTF, STL, OBJ, PLY), impostazioni ricordate nel telefono (`localStorage`, chiave `scan3d`).
 
 ## Animatore 3D (cartella `animatore/`)
 - Carica GLB, GLTF, OBJ, STL, PLY, FBX oppure il "Dinosauro di esempio".
@@ -63,12 +65,11 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Esporta PLY**, impos
 - Ricostruzione dello spinosauro fuori dall'app → `Spinosauro_3D.glb` (riconoscibili bocca, vela, coda, zampe).
 
 ## Cosa manca / problemi noti ❌
-- **Nessuna mesh dall'app:** si esporta solo PLY (nuvola di punti); i telefoni e Windows spesso non aprono il PLY.
 - **Ricostruzione da foto non automatica:** lo ZIP va elaborato fuori dall'app.
 - **Modello spinosauro grezzo:** foto tutte alla stessa altezza → corpo più largo di fronte, braccia grossolane, colori scuri.
-- **Aggiornamenti del sito fragili:** si caricano file da telefono su GitHub; è già successo di ottenere `index (1).html` o `index .html` (con spazio) → sito in 404.
-- **Memoria:** su scansioni lunghe il telefono rallenta / si riempie.
-- Mancano README e controlli automatici.
+- **Aggiornamenti del sito:** ora c'è il controllo automatico, ma funziona solo se in Settings → Pages la Source è **GitHub Actions** (da verificare).
+- **Memoria:** ridotta nella scansione guidata (miniature piccole, URL liberati), da riprovare su una scansione lunga.
+- La mesh fatta nel telefono va provata sull'S22 Ultra con una scansione vera.
 - L'Animatore non è ancora collegato dalla pagina principale dello Scanner.
 
 ## Obiettivo e strada scelta 🎯
@@ -83,11 +84,12 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Esporta PLY**, impos
 ## Lavori in corso 🔧
 | Lavoro | Stato |
 |---|---|
-| Esportazione mesh in **STL / OBJ / GLB** dallo Scanner | in corso |
-| Aggiornamenti del sito più sicuri: **README** + **controllo automatico** (evita nomi file sbagliati) | in corso |
-| **Riduzione della memoria** (scansione guidata: meno RAM, niente URL temporanei persi) | in corso (ramo `claude/project-thread-3bglvo`) |
-| Recupero file dalla chat "Lidar con la fotocamera" + questo documento | fatto (in attesa di unione su `main`) |
-| Studio di fattibilità + script `tools/` | fatto (ramo `claude/project-thread-n8f4m1`, in attesa di approvazione) |
+| Esportazione mesh in **STL / OBJ / GLB** dallo Scanner | fatto (unito su `main` l'11/12/2026), da provare sul telefono |
+| Aggiornamenti del sito più sicuri: **README** + **controllo automatico** | fatto (unito su `main`); manca l'impostazione Pages → GitHub Actions |
+| **Riduzione della memoria** nella scansione guidata | fatto (unito su `main`) |
+| Recupero file dalla chat "Lidar con la fotocamera" + questo documento | fatto (unito su `main`) |
+| Studio di fattibilità + script `tools/` | fatto (unito su `main`) |
+| Piatto girevole per la scansione | in corso |
 | Modulo "parole chiave → animazione" in La Scienza dello Spazio | da fare |
 
 ## Idee per dopo 💡
@@ -96,14 +98,12 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Esporta PLY**, impos
 - Scala reale nelle ricostruzioni da foto (oggetto di riferimento, es. una tessera, accanto al soggetto).
 - Texture UV vera al posto dei colori sui vertici.
 
-## Come aggiornare il sito (procedura attuale)
-1. Su GitHub apri il repository → **Add file → Upload files**.
-2. Il file deve chiamarsi **esattamente** `index.html` (niente `index (1).html`, niente spazi).
-3. **Commit changes** e attendi 1–2 minuti.
-4. Se compare 404: controlla il nome del file e che in **Settings → Pages** il ramo sia `main`.
+## Come aggiornare il sito
+La procedura completa e gli errori da evitare sono nel `README.md`. In breve: carica il file come `index.html` **senza cancellare prima quello vecchio**, poi guarda in **Actions** che l'esecuzione "Controlla e pubblica il sito" sia verde.
 
 ## Registro delle modifiche
 - **11/12/2026** – Disco di carta rifatto per lo SNUDDA (Ø 380 mm, 4 spicchi A4) e guida di scatto con telefono fisso (`docs/FATTIBILITA.md` §3.0 bis).
+- **11/12/2026** – Unite su `main` tutte le PR aperte (1 memoria, 2 Animatore, 3 mesh ed export, 4 fattibilità, 5 controllo e pubblicazione). Unico conflitto in `index.html` tra la PR 1 e la PR 3, sull'export PLY: tenuta la versione della PR 3, che libera già la memoria come chiedeva la PR 1.
 - **11/12/2026** – Percorso a costo zero: aggiunto `tools/disco_rotante.py`; la distinta dei materiali a pagamento diventa opzionale.
 - **11/12/2026** – Aggiunti `docs/FATTIBILITA.md` e gli script `tools/controlla_foto.py` e `tools/nuvola_a_mesh.py` (provati su dati sintetici; GLB validato con gltf-transform).
 - **11/12/2026** – Aggiunti `animatore/` (Animatore 3D) e `modelli/Spinosauro_3D.glb` recuperati dalla chat; creato questo documento.
