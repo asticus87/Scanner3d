@@ -1,0 +1,6 @@
+# Script di supporto Scanner3d (PC, Python 3.9+)
+opencv-python-headless>=4.8   # controlla_foto.py
+numpy>=1.24
+pillow>=10                    # controlla_foto.py: lettura EXIF (obiettivo, ISO, tempo)
+open3d>=0.18                  # nuvola_a_mesh.py (provato con 0.20)
+pymeshfix>=0.17               # nuvola_a_mesh.py --stampa (chiusura buchi)
