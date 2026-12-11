@@ -11,8 +11,8 @@
 - **Soluzione consigliata (A):** fotogrammetria su **piatto rotante** con il grandangolo 1x in modalità Pro, ricostruzione sul PC con **Meshroom 2025.1** (pipeline "turntable") o **COLMAP 4.0 + OpenMVS**, riduzione e "bake" in Blender, scheletro e animazioni con l'Animatore 3D. Costo da **0 €** (prova di oggi) a circa **90 €** (banco con luci e polarizzatori).
 - **Soluzione futura (B):** laser a linea + piatto motorizzato per la **geometria precisa** da stampare (±0,3 mm), con la texture presa dalle foto della soluzione A.
 - **Scartate per i dinosauri:** ARCore/WebXR (errore di millimetri, già visto nel progetto), luce strutturata (troppo difficile per il guadagno).
-- **Due informazioni che mi servono per chiudere le stime:** che **PC** hai (scheda video NVIDIA o AMD? quanta RAM?) e se hai una **stampante 3D** (modello). Senza scheda video NVIDIA/AMD la ricostruzione funziona lo stesso, ma passa da circa 1 ora a 3-4 ore per modello **[S]**.
-
+- **PC di Genny: HP 250 G10** (Intel Core i5-1335U, grafica integrata Intel Iris Xe, 16 GB nella configurazione recensita **[V]** ([Notebookcheck](https://www.notebookcheck.net/HP-250-G10.786037.0.html))). **Non ha una scheda video NVIDIA o AMD**, quindi Meshroom (parte densa), la parte densa di COLMAP e RealityScan **non sono utilizzabili**. La strada per questo PC è in §4.A bis: **COLMAP su CPU + OpenMVS**, circa 1,5-2,5 ore per modello **[S]**, oppure Google Colab gratuito con GPU (~30-45 min **[S]**).
+- **Ancora da sapere:** se hai una **stampante 3D** (modello) e il budget per gli accessori.
 ---
 
 ## 1. Il Galaxy S22 Ultra come scanner
@@ -181,6 +181,20 @@ Con meshopt, in Three.js bisogna registrare il decoder: `loader.setMeshoptDecode
 
 > **Rischio da verificare [S]:** su Chrome Android l'evento `boundary` di `speechSynthesis`, cioè l'avviso "sto leggendo questa parola", non arriva con tutte le voci. Se manca, si stima il momento in base al numero di caratteri letti al secondo. Va provato sul tuo S22 prima di costruirci sopra.
 
+### 4.A bis Ricostruzione sul tuo HP 250 G10 (senza GPU dedicata)
+
+| Opzione | Come | Tempo per 72 foto [S] | Costo | Note |
+|---|---|---|---|---|
+| **1. Tutto sul portatile** (consigliata per iniziare) | COLMAP 4.0 (versione Windows senza CUDA) per l'allineamento → **OpenMVS** (`DensifyPointCloud`, `ReconstructMesh`, `RefineMesh`, `TextureMesh`) su CPU | allineamento 10-20 min + denso 40-90 min + mesh e texture 15-30 min ≈ **1,5-2,5 h** | 0 € | Lasciarlo collegato alla corrente. Con 8 GB di RAM si rischia di esaurire la memoria: va usato `--resolution-level 1` (immagini dimezzate). |
+| **2. Google Colab gratuito** | Notebook con GPU T4 gratuita, COLMAP con CUDA, foto caricate da Google Drive | ≈ 30-45 min | 0 € (piano gratuito, nessun abbonamento) | Sessioni limitate (alcune ore) e GPU non sempre disponibile. Il notebook va preparato (lavoro futuro). |
+| ✗ Meshroom / RealityScan | richiedono NVIDIA (RealityScan dalla 2.2 anche AMD dedicata) | — | — | Non utilizzabili su questo PC. |
+
+**Accorgimenti per la CPU:**
+- Foto a 12 MP ridotte a 3000 px sul lato lungo **prima** di OpenMVS: la qualità della texture finale (2048²) non cambia e il tempo di calcolo scende di circa 2-3 volte **[S]**.
+- 48-72 foto bastano per una statuina: oltre questo numero il tempo cresce più della qualità.
+- Blender (riduzione, bake, esportazione) gira bene su Iris Xe: il bake di 20.000 triangoli su CPU richiede pochi minuti **[S]**.
+- Il controllo `tools/controlla_foto.py` richiede 1-2 minuti anche su questo portatile, e fa risparmiare ore di calcolo su set da rifare.
+
 ### 4.B Laser a linea + piatto + texture dalle foto (per la stampa, dopo)
 
 1. Il piatto ruota di 0,5-1° per passo e il telefono filma o fotografa la linea laser verde, a buio quasi totale.
@@ -223,7 +237,7 @@ Si possono usare anche su Android con Termux + Python, ma Open3D non ha pacchett
 | Passo | Cosa | Costo | Tempo | "Fatto" quando… |
 |---|---|---|---|---|
 | **0. Oggi** | Statuina su un foglio di giornale, girata a mano di circa 15° alla volta, luce da finestra con cielo coperto, telefono fermo su una pila di libri. Impostazioni Pro della §1.3. 3 giri a 3 altezze = 72 foto. | 0 € | 1 h | `controlla_foto.py` dice **OK** con almeno 60 foto valide. |
-| **1. Prima ricostruzione** | Meshroom (se hai NVIDIA) o COLMAP + OpenMVS | 0 € | 1-4 h di calcolo | Mesh in **un pezzo**, nessun buco > 1 cm² tranne la base, lunghezza entro **±1 %** rispetto al calibro. |
+| **1. Prima ricostruzione** | COLMAP (CPU) + OpenMVS sull'HP 250 G10 (§4.A bis) | 0 € | 1,5-2,5 h di calcolo | Mesh in **un pezzo**, nessun buco > 1 cm² tranne la base, lunghezza entro **±1 %** rispetto al calibro. |
 | **2. GLB leggero** | Blender: riduzione, UV, bake; poi `gltf-transform` | 0 € | 1 h | `validate` senza errori, **< 5 MB**, 15-30 mila triangoli, ≥ 30 fps nel visualizzatore su S22. |
 | **3. Animazioni** | Animatore 3D: scheletro + 5 clip (`idle`, `cammina`, `ruggisce`, `mangia`, `attacca`) | 0 € | 1 h | Le 5 clip con questi nomi esatti partono in un visualizzatore Three.js. |
 | **4. Nell'app** | GLTFLoader + modulo parole chiave in La Scienza dello Spazio (lavoro separato) | 0 € | — | Alla parola "ruggisce" la clip parte entro **300 ms**, provato sul telefono. |
@@ -231,4 +245,4 @@ Si possono usare anche su Android con Termux + Python, ma Open3D non ha pacchett
 | **6. Banco automatico** | ESP32 + 28BYJ-48 + scatto BLE "Volume su" | ≈ 10-15 € | 1 giorno | 72 foto in **< 6 min** senza intervento, 0 foto mancanti (conteggio automatico). |
 | **7. Laser (futuro, stampa)** | NEMA 17 + laser verde + calibrazione + script di estrazione della linea | ≈ 45-65 € | 2-3 giorni | Un cubo stampato da 20,00 mm misurato **±0,3 mm** su 3 scansioni ripetute. |
 
-**Domande aperte (le chiedo quando servono):** budget accessori (passi 5-7), stampante (passo 5, stampa del piatto), PC e scheda video (passo 1).
+**Domande aperte (le chiedo quando servono):** budget accessori (passi 5-7), stampante (passo 5, stampa del piatto). PC: HP 250 G10, senza GPU dedicata (risolto, vedi §4.A bis).

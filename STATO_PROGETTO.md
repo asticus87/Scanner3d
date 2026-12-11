@@ -75,7 +75,8 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Esporta PLY**, impos
 - **Dopo:** mesh chiuse e in scala per la stampa 3D (±0,3 mm).
 - **Strada scelta** (dettagli in `docs/FATTIBILITA.md`): fotogrammetria su piatto rotante con il grandangolo 1x in modalità Pro, da 35-45 cm (il diaframma fisso f/1,8 dà poca profondità di campo), ricostruzione sul PC (Meshroom / COLMAP), riduzione e bake in Blender, animazioni con l'Animatore. Il laser a linea arriva dopo, per la stampa.
 - **Prossimo passo (0 €):** 72 foto Pro di una statuina girata a mano → `tools/controlla_foto.py` → prima ricostruzione.
-- **Da chiedere a Genny:** PC e scheda video, stampante, budget accessori.
+- **PC:** HP 250 G10 (i5-1335U, grafica Intel integrata, niente NVIDIA) → ricostruzione con COLMAP su CPU + OpenMVS (~1,5-2,5 h per modello) oppure Google Colab gratuito.
+- **Da chiedere a Genny:** stampante, budget accessori.
 
 ## Lavori in corso 🔧
 | Lavoro | Stato |
