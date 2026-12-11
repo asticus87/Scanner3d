@@ -23,6 +23,10 @@
 | `docs/FATTIBILITA.md` | Studio di fattibilità: S22 Ultra, confronto tecniche, rig con ESP32, pipeline foto → GLB animato, roadmap |
 | `tools/controlla_foto.py` | Controllo qualità delle foto prima della ricostruzione (mosse, bruciate, obiettivo ≠ 1x, buchi nel giro) |
 | `tools/disco_rotante.py` | Crea il disco di carta per il piatto girevole IKEA SNUDDA (Ø 380 mm in 4 fogli A4, tacche da 15°, marker ArUco per la scala) |
+| `manifest.webmanifest`, `sw.js`, `pwa.js`, `pwa/` | **PWA**: app installabile dalla Home e utilizzabile offline (icone, service worker, scheda "Installa l'app") |
+| `privacy.html` | Informativa sulla privacy (richiesta dal Play Store per la fotocamera) |
+| `docs/GUIDA_PLAY_STORE.md` + `docs/play/` | Guida riutilizzabile web app → Play Store (TWA) e materiali grafici della scheda store |
+| `.github/scripts/controlla-pwa.mjs` | Controllo automatico di manifest, icone e service worker su ogni PR |
 | `tools/nuvola_a_mesh.py` | Da nuvola PLY a mesh pulita in scala: GLB per il web, STL chiuso per la stampa |
 
 Indirizzi una volta pubblicato:
@@ -90,6 +94,7 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Mesh** (superficie c
 | Recupero file dalla chat "Lidar con la fotocamera" + questo documento | fatto (unito su `main`) |
 | Studio di fattibilità + script `tools/` | fatto (unito su `main`) |
 | Piatto girevole per la scansione | in corso |
+| **PWA + guida Play Store** (pilota per Scienza dello Spazio e iCamper) | fatto (PR 8); da provare l'installazione sull'S22 Ultra |
 | Modulo "parole chiave → animazione" in La Scienza dello Spazio | da fare |
 
 ## Idee per dopo 💡
@@ -102,6 +107,7 @@ Vista 3D ruotabile, **Misura** tra due punti, **Regola**, **Mesh** (superficie c
 La procedura completa e gli errori da evitare sono nel `README.md`. In breve: carica il file come `index.html` **senza cancellare prima quello vecchio**, poi guarda in **Actions** che l'esecuzione "Controlla e pubblica il sito" sia verde.
 
 ## Registro delle modifiche
+- **11/12/2026** – Scanner 3D diventa PWA installabile e offline (provato in Chromium: installabile senza errori, si riapre offline con Three.js dalla cache). Aggiunte `privacy.html`, `docs/GUIDA_PLAY_STORE.md` (percorso TWA riutilizzabile, regole Play verificate: 12 tester × 14 giorni, API 36, quota 25 $ una tantum da decidere) e il controllo automatico PWA.
 - **11/12/2026** – Disco di carta rifatto per lo SNUDDA (Ø 380 mm, 4 spicchi A4) e guida di scatto con telefono fisso (`docs/FATTIBILITA.md` §3.0 bis).
 - **11/12/2026** – Unite su `main` tutte le PR aperte (1 memoria, 2 Animatore, 3 mesh ed export, 4 fattibilità, 5 controllo e pubblicazione). Unico conflitto in `index.html` tra la PR 1 e la PR 3, sull'export PLY: tenuta la versione della PR 3, che libera già la memoria come chiedeva la PR 1.
 - **11/12/2026** – Percorso a costo zero: aggiunto `tools/disco_rotante.py`; la distinta dei materiali a pagamento diventa opzionale.

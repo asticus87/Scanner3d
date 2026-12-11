@@ -1,0 +1,22 @@
+<!-- Icona di Scanner 3D: cubo fatto di punti (nuvola) con mirino di scansione.
+     Sorgente vettoriale: le PNG in questa cartella si rigenerano con: node pwa/genera-icone.mjs pwa. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0b0f14"/>
+  <g fill="none" stroke="#2ee6a8" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <!-- mirino: 4 angoli, dentro la zona sicura (cerchio di raggio 40% = 205 px) -->
+    <path d="M136 186v-50h50M326 136h50v50M376 326v50h-50M186 376h-50v-50"/>
+  </g>
+  <g fill="#2ee6a8" transform="translate(256 256) scale(1.35) translate(-256 -271)">
+    <!-- cubo isometrico a punti -->
+    <g id="p">
+      <circle cx="256" cy="196" r="9"/><circle cx="300" cy="221" r="9"/><circle cx="212" cy="221" r="9"/>
+      <circle cx="256" cy="246" r="11"/><circle cx="212" cy="271" r="9"/><circle cx="300" cy="271" r="9"/>
+      <circle cx="212" cy="321" r="9"/><circle cx="256" cy="346" r="9"/><circle cx="300" cy="321" r="9"/>
+      <circle cx="256" cy="296" r="11"/>
+      <circle cx="234" cy="208" r="6"/><circle cx="278" cy="208" r="6"/><circle cx="234" cy="234" r="6"/><circle cx="278" cy="234" r="6"/>
+      <circle cx="212" cy="246" r="6"/><circle cx="300" cy="246" r="6"/><circle cx="212" cy="296" r="6"/><circle cx="300" cy="296" r="6"/>
+      <circle cx="234" cy="334" r="6"/><circle cx="278" cy="334" r="6"/><circle cx="256" cy="271" r="6"/><circle cx="256" cy="321" r="6"/>
+      <circle cx="234" cy="258" r="5" opacity=".6"/><circle cx="278" cy="258" r="5" opacity=".6"/><circle cx="234" cy="309" r="5" opacity=".6"/><circle cx="278" cy="309" r="5" opacity=".6"/>
+    </g>
+  </g>
+</svg>
