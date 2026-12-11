@@ -59,7 +59,7 @@ Riferimento già pronto: i file di Scanner 3D. Per un'altra app **copia questi f
 ### Regole del service worker (scelte per non sbagliare)
 - **HTML prima dalla rete** (attesa max 4 s), poi dalla copia salvata → ogni aggiornamento caricato su GitHub arriva da solo al primo avvio con rete. Niente "app bloccata sulla versione vecchia".
 - **Librerie CDN con versione nell'indirizzo** (es. `three@0.160.0`) → salvate una volta, non cambiano mai.
-- **Precarico minimo**: solo i file per aprire l'app (Scanner 3D: **136 KB** + Three.js ~1,2 MB ≈). Il resto si salva quando viene usato.
+- **Precarico minimo**: solo i file per aprire l'app (Scanner 3D: **136 KB** di file del sito + Three.js e i suoi caricatori/esportatori, ~1,5 MB ≈). Il resto si salva quando viene usato.
 - Se cambi l'elenco `PRECARICA`, aumenta `VERSIONE` in `sw.js`.
 
 ### Controllo automatico

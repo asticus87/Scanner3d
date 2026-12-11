@@ -24,10 +24,17 @@ const PRECARICA = [
   './pwa/icon-512.png',
   './pwa/icon-maskable-512.png',
 ];
-// Librerie necessarie per aprire l'app offline. Best effort: se la CDN non risponde l'installazione va avanti.
+// Librerie necessarie per aprire l'app offline, comprese quelle per aprire/esportare modelli. Best effort: se la CDN non risponde l'installazione va avanti.
 const PRECARICA_LIB = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/STLLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/PLYLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/TextureUtils.js',
 ];
 
 self.addEventListener('install', (e) => {
