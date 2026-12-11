@@ -256,7 +256,7 @@ $('bExp').onclick=()=>{
   const buf=new ArrayBuffer(hd.length+m*15),dv=new DataView(buf);new Uint8Array(buf).set(hd);let o=hd.length;
   for(let i=0;i<m;i++){for(let k=0;k<3;k++){dv.setFloat32(o,p[i*3+k],true);o+=4}for(let k=0;k<3;k++)dv.setUint8(o++,Math.round(Math.pow(Math.min(1,Math.max(0,c[i*3+k])),1/2.2)*255))}
   const d=new Date(),ts=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'}));a.download=`scansione_${ts}.ply`;document.body.appendChild(a);a.click();a.remove();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'}));a.download=`scansione_${ts}.ply`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   toast(`Esportati ${m.toLocaleString('it-IT')} punti`);
 };
 
@@ -277,7 +277,7 @@ async function onPhoto(e){
   try{
     const bmp=await createImageBitmap(f,{imageOrientation:'from-image'});
     const sc=Math.min(1,640/Math.max(bmp.width,bmp.height)),W=Math.round(bmp.width*sc),H=Math.round(bmp.height*sc);
-    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,W,H);
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,W,H);bmp.close();
     const rgba=cx.getImageData(0,0,W,H).data;
     const url=URL.createObjectURL(await new Promise(r=>cv.toBlob(r,'image/jpeg',0.92)));
     const pp=await loadModel();busy(true,'Stimo la profondità…',100);
@@ -419,7 +419,8 @@ renderer.setAnimationLoop((t,frame)=>{
 const $=id=>document.getElementById(id);
 const AZ=36,RINGS=[{name:'di lato',lo:3,hi:25,need:0.75},{name:'un po\' dall\'alto',lo:25,hi:50,need:0.75},{name:'dall\'alto',lo:50,hi:78,need:0.5}];
 let stream=null,track=null,running=false,shots=[],cells,alpha0=null,heading=0,pitch=0,rot=0,lastShot=0,sharpHist=[],busy=false,msgLast='',spokeAt=0,loop=null,meta=[];
-const small=document.createElement('canvas'),sctx=small.getContext('2d',{willReadFrequently:true}),big=document.createElement('canvas');
+const small=document.createElement('canvas'),sctx=small.getContext('2d',{willReadFrequently:true}),big=document.createElement('canvas'),thumbCv=document.createElement('canvas');
+let thumbUrls=[],zipUrl=null;const freeThumbs=()=>{thumbUrls.forEach(u=>URL.revokeObjectURL(u));thumbUrls=[]};
 const resetCells=()=>{cells=RINGS.map(()=>new Uint8Array(AZ))};resetCells();
 
 /* elenco fotocamere */
@@ -456,9 +457,12 @@ const ringOf=p=>RINGS.findIndex(R=>p>=R.lo&&p<R.hi);
 
 async function shoot(az,ring,q){
   busy=true;const v=$('gv');big.width=v.videoWidth;big.height=v.videoHeight;big.getContext('2d').drawImage(v,0,0);
-  const blob=await new Promise(r=>big.toBlob(r,'image/jpeg',0.93));busy=false;if(!blob)return;
+  const blob=await new Promise(r=>big.toBlob(r,'image/jpeg',0.93));
+  // miniatura piccola (~160px) per il riepilogo: evita di decodificare le foto a piena risoluzione
+  const tw=160,th=Math.round(tw*big.height/big.width)||120;thumbCv.width=tw;thumbCv.height=th;thumbCv.getContext('2d').drawImage(big,0,0,tw,th);
+  const thumb=await new Promise(r=>thumbCv.toBlob(r,'image/jpeg',0.7));busy=false;if(!blob)return;
   const n=shots.length+1,name=`foto_${String(n).padStart(3,'0')}.jpg`;
-  shots.push({name,blob});meta.push({file:name,azimut:Math.round(((heading-alpha0)+720)%360),inclinazione:Math.round(pitch),anello:ring,nitidezza:Math.round(q.sharp),luce:Math.round(q.light),w:big.width,h:big.height,t:Date.now()});
+  shots.push({name,blob,thumb});meta.push({file:name,azimut:Math.round(((heading-alpha0)+720)%360),inclinazione:Math.round(pitch),anello:ring,nitidezza:Math.round(q.sharp),luce:Math.round(q.light),w:big.width,h:big.height,t:Date.now()});
   cells[ring][az]=1;lastShot=performance.now();
   $('gCount').textContent=n+' foto';$('gFlash').style.opacity=1;setTimeout(()=>$('gFlash').style.opacity=0,180);try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
 }
@@ -504,7 +508,7 @@ async function openCam(){
     if(Object.keys(adv).length)await track.applyConstraints({advanced:[adv]})}catch(e){}
   $('gv').srcObject=stream;await $('gv').play().catch(()=>{});listCams();
 }
-function closeCam(){running=false;clearTimeout(loop);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;try{speechSynthesis.cancel()}catch(e){}}
+function closeCam(){running=false;clearTimeout(loop);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;big.width=big.height=0;try{speechSynthesis.cancel()}catch(e){}}
 
 $('gOpen').onclick=async()=>{
   $('guide').hidden=false;$('gDone').hidden=true;
@@ -515,12 +519,12 @@ $('gOpen').onclick=async()=>{
 $('gStart').onclick=()=>{if(running){running=false;$('gStart').textContent='Riprendi';say('In pausa');return}
   running=true;$('gStart').textContent='Pausa';if(alpha0===null)alpha0=heading;say('Parti da qui: gira lentamente attorno all\'oggetto','ok');tick()};
 $('gStop').onclick=()=>{running=false;clearTimeout(loop);$('gStart').textContent='Riprendi';showDone()};
-$('gExit').onclick=()=>{closeCam();$('guide').hidden=true};
+$('gExit').onclick=()=>{closeCam();freeThumbs();$('gThumbs').innerHTML='';$('guide').hidden=true};
 $('gMore').onclick=()=>{$('gDone').hidden=true};
-$('gNew').onclick=()=>{shots=[];meta=[];resetCells();alpha0=null;sharpHist=[];$('gCount').textContent='0 foto';$('gDone').hidden=true;$('gStart').textContent='Avvia';drawMap(-1,-1);say('Metti l\'oggetto dentro il cerchio e tocca Avvia')};
+$('gNew').onclick=()=>{freeThumbs();$('gThumbs').innerHTML='';shots=[];meta=[];resetCells();alpha0=null;sharpHist=[];$('gCount').textContent='0 foto';$('gDone').hidden=true;$('gStart').textContent='Avvia';drawMap(-1,-1);say('Metti l\'oggetto dentro il cerchio e tocca Avvia')};
 function showDone(){
   $('gDone').hidden=false;$('gSum').textContent=`${shots.length} foto · copertura ${Math.round(coverage()*100)}% · ${RINGS.map((R,r)=>R.name+' '+Math.round(ringFrac(r)*100)+'%').join(' · ')}`;
-  $('gThumbs').innerHTML='';shots.slice(-60).forEach(s=>{const i=document.createElement('img');i.src=URL.createObjectURL(s.blob);$('gThumbs').appendChild(i)});
+  freeThumbs();$('gThumbs').innerHTML='';shots.slice(-60).forEach(s=>{const i=document.createElement('img'),u=URL.createObjectURL(s.thumb||s.blob);thumbUrls.push(u);i.src=u;i.decoding='async';$('gThumbs').appendChild(i)});
   if(coverage()<0.6)$('gSum').textContent+=' — conviene completare ancora qualche giro';
 }
 function alertBox(t){const el=$('toast');if(el){el.textContent=t;el.hidden=false;setTimeout(()=>el.hidden=true,6000)}}
@@ -530,11 +534,13 @@ const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(
 const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
 async function makeZip(files){
   const parts=[],central=[];let off=0;const enc=new TextEncoder();
-  for(const f of files){const data=f.data||new Uint8Array(await f.blob.arrayBuffer()),nm=enc.encode(f.name),crc=crc32(data);
-    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+  for(const f of files){ // legge una foto alla volta solo per il CRC, poi nello ZIP mette il Blob originale (nessuna copia in RAM)
+    let data=f.data||new Uint8Array(await f.blob.arrayBuffer());const nm=enc.encode(f.name),crc=crc32(data),size=data.length;
+    if(f.blob){data=f.blob}
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,crc,true);h.setUint32(18,size,true);h.setUint32(22,size,true);h.setUint16(26,nm.length,true);
     parts.push(h.buffer,nm,data);
-    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
-    central.push(c.buffer,nm);off+=30+nm.length+data.length}
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint32(16,crc,true);c.setUint32(20,size,true);c.setUint32(24,size,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    central.push(c.buffer,nm);off+=30+nm.length+size}
   const csize=central.reduce((a,b)=>a+(b.byteLength??b.length),0),e=new DataView(new ArrayBuffer(22));
   e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
   return new Blob([...parts,...central,e.buffer],{type:'application/zip'})}
@@ -543,7 +549,8 @@ $('gZip').onclick=async()=>{
   $('gZip').textContent='Preparo lo ZIP…';$('gZip').disabled=true;
   const files=[...shots,{name:'scansione.json',data:new TextEncoder().encode(JSON.stringify({app:'Scanner 3D guidato',foto:meta},null,1))}];
   const z=await makeZip(files),d=new Date(),ts=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
-  const a=document.createElement('a');a.href=URL.createObjectURL(z);a.download=`foto_scansione_${ts}.zip`;document.body.appendChild(a);a.click();a.remove();
+  const a=document.createElement('a');if(zipUrl)URL.revokeObjectURL(zipUrl);zipUrl=URL.createObjectURL(z);a.href=zipUrl;a.download=`foto_scansione_${ts}.zip`;document.body.appendChild(a);a.click();a.remove();
+  const u=zipUrl;setTimeout(()=>{URL.revokeObjectURL(u);if(zipUrl===u)zipUrl=null},60000);
   $('gZip').textContent=`Scarica ZIP delle foto (${(z.size/1048576).toFixed(0)} MB)`;$('gZip').disabled=false;
 };
 }
